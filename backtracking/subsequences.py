@@ -101,6 +101,22 @@ def subsequences_inner_nodes(array, idx = 0, path = None, results = None):
 
     return results
 
+def subsequences_inner_print(array, idx = 0, results = None):
+    if results is None:
+        results = []
+
+    print(results)
+
+    n = len(array)
+    if idx == n:
+        return
+
+    for i in range(idx, n):
+        results.append(array[i])
+        subsequences_inner_print(array, i + 1, results)
+        results.pop()
+
+
 from pprint import pprint
 def nice_print(*args):
     pprint(*args, width=40)
@@ -111,3 +127,4 @@ example_array = ['a', 'b', 'c']
 
 # nice_print(subsequences_collect(example_array))
 nice_print(subsequences_inner_nodes(example_array))
+# subsequences_inner_print(example_array, 0, [])
