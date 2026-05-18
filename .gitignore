@@ -503,3 +503,11 @@ poetry.toml
 # LSP config files
 pyrightconfig.json
 .aider*
+
+### Office hours ###
+notes/
+sessions/
+
+### Claude ###
+.claude/settings.local.json
+CLAUDE.md
