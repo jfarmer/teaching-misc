@@ -108,7 +108,7 @@ def subsequences_inner_print(array, idx = 0, results = None):
     print(results)
 
     n = len(array)
-    if idx == n:
+    if n == idx:
         return
 
     for i in range(idx, n):

@@ -40,25 +40,27 @@ def permutations_collect(array):
 
     return results
 
-
+# The "swap trick" is something you're unlikley
+# to think of on your own.
 def swap(array, i, j):
     [array[i], array[j]] = [array[j], array[i]]
     return array
 
 def permutations_swap_print(array, idx = 0):
-    if (len(array) == idx):
-        print(array)
+    n = len(array)
+    if n == idx:
+        print(''.join(array))
         return
 
-    for i in range(idx, len(array)):
+    for i in range(idx, n):
         swap(array, i, idx)
         permutations_swap_print(array, idx + 1)
         swap(array, i, idx)
 
-example_array = list('abc')
+example_array = list('abcd')
 
 from pprint import pprint
 
-# permutations_print(example_array, '')
-# permutations_swap_print(example_array)
+permutations_print(example_array, '')
+permutations_swap_print(example_array)
 # pprint(permutations_collect(example_array), width=40)
