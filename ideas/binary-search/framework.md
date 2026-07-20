@@ -236,6 +236,8 @@ Two large families where Integral is *never* needed:
 
 **Family B — Binary search on the answer.** `f(λ) = feasibility(λ)` or `monotone_quantity(λ)`. Inner Evaluation may sum over fixed data, but doesn't need FTC machinery. Examples: LC 875, 1011, 1482, 1283, 410, 668, 719, 2071.
 
+**Family B′ — kth-smallest via a count oracle.** A special case of Family B worth naming: Inversion on the *value* axis with predicate `count(≤ v) ≥ k`, monotone because `c(v) = #{items ≤ v}` is a non-decreasing CDF; the answer is `f_lo(k)`. The inner count oracle is itself a Layer-0 op — plain Evaluation, an Integral, or a two-pointer count — so these problems *compose* an Inversion over a nested operation. Examples: LC 378, 668, 719, 4 (median as the `k`th order statistic). (Roster representative, not exhaustive.)
+
 For these families, the student needs only Inversion / Fiber and never engages with `F` or monoids. A minimal course can cover them without introducing the Integral.
 
 The Integral becomes mandatory for:
@@ -339,6 +341,8 @@ Each optimization is licensed by a *specific* structural property. The student s
 | **Sliding window / two pointers** | Two conditions together: the answer-parameter is monotone in the sweep parameter, *and* the window statistic can be retracted at the trailing edge (invertible/subtractable, or otherwise `O(1)`-removable) | Per-step search inside a scan |
 | **Monotonic deque** | The window statistic is a selection under a **total order on values** — sliding-window max / min — so a dominated element can be dropped | Per-step search / running aggregate inside a scan |
 | **Sparse table** | Static data with an **idempotent** aggregate (max, min, gcd, bitwise-or): overlapping halves make an `O(1)`, overlap-tolerant range query correct | `O(log n)` segment-tree query on static idempotent data |
+| **Difference array** | Range-add / point-read; `(Y, ⊕)` is a group (the closing `⊖δ` needs an inverse) — the transpose of prefix-sum | Per-update `O(range)` application |
+| **Two-stack window (SWAG)** | Moving window whose aggregate is associative but **not invertible** (gcd, or, and) — the trailing edge can't be subtracted, so amortized `O(1)` via two stacks | Recompute per window |
 | **Merge sort with counting** | Batched Fiber-counting on non-monotone `F` | Streaming queries on a multiset |
 
 The deque and the sparse table are not interchangeable. The deque tracks sliding-window **max / min** — it drops any element dominated under the value order, so it needs that total order, not idempotence. An idempotent aggregate with no dominance order (`gcd`, bitwise-`or`) instead uses a **sparse table** (static) or a two-stack window (dynamic). And the sliding-window row needs *both* of its conditions: a monotone frontier is not enough without a statistic you can retract at the trailing edge — the `sum` and `or` cases in `range-count-exercises.py` each fail exactly one condition.
@@ -456,13 +460,23 @@ Why: `[P(S) = B] = [P(S) < B + 1] − [P(S) < B]`, so summing over `S` gives `f 
 
 Pedagogically useful when the relaxed predicate is *easier* than the original. For `P = max`: "max < B" reduces to "all elements < B," which has run-length structure. For `P = |S|` or `P = sum(S)`, similar simplifications often exist.
 
+The rule always yields a valid antidifference; the useful question is whether the relaxed `< B` predicate is cheaper to evaluate than `= B`:
+
+| Original `f(B)` predicate | Relaxed `F(B)` predicate | Easier? |
+|---|---|---|
+| `max(S) = B` | `max(S) < B` | yes — "all elements < B," run-length scan |
+| `min(S) = B` | `min(S) < B` | yes — "some element < B" (via complement) |
+| `|S| = B` | `|S| < B` | often yes |
+| `sum(S) = B` | `sum(S) < B` | sometimes — depends on `S` |
+| `S contains v` | (predicate doesn't shift on a value bound) | no |
+
 **Route 3 — Combinatorial bijection** (last resort): find a direct interpretation of `F(B)`. Real cleverness; problem-specific.
 
 ---
 
 ## Part VII — Worked Examples
 
-Four examples spanning the framework: Inversion (Koko), Integral-via-FTC (LC 795), F-side Inversion (LC 209), and Running F (LC 315).
+Six examples spanning the framework: Inversion (Koko), Integral-via-FTC (LC 795), F-side Inversion (LC 209), Running F (LC 315), F-side Fiber (LC 327), and a non-group Integral (LC 2447).
 
 ### VII.1 LC 875 Koko Eating Bananas (Inversion)
 
@@ -650,6 +664,79 @@ def count_smaller(nums):
 
 `O(n log n)`. In Python, `SortedList` is preferred over BIT due to C-level constants. License stated: "running F-side queries with point updates on `f`."
 
+### VII.5 LC 327 Count of Range Sum (F-side Fiber)
+
+**Problem.** Count subarrays whose sum lies in `[lower, upper]`.
+
+**Phase 1:** A subarray sum is `F[j] − F[i]` for prefix sums `F` (`i < j`). Counting pairs with `F[j] − F[i] ∈ [lower, upper]` is, per pivot `j`, a **Fiber** on the prefix multiset: count prior `F[i]` in `[F[j] − upper, F[j] − lower]`. With negatives `F` is non-monotone, so the fiber is located by rank in a sorted multiset, not by binary search on a sorted array.
+
+| Parameter | Value |
+|-----------|-------|
+| `f(i)` | `nums[i]` |
+| `F(j)` | prefix sum `Σ_{i<j} nums[i]`, non-monotone |
+| side | F |
+| operation | Fiber (per pivot `j`), counted |
+| monoid | `(ℤ, +)`, group |
+
+**Phase 2:** the two-adjoint fiber is `bisect_right − bisect_left` on the multiset seen so far.
+
+```python
+from sortedcontainers import SortedList
+
+def count_range_sum(nums, lower, upper):
+    F = [0]
+    for x in nums:
+        F.append(F[-1] + x)
+    seen = SortedList()
+    count = 0
+    for j in range(len(F)):
+        # prior F[i] with F[j] - upper <= F[i] <= F[j] - lower
+        count += seen.bisect_right(F[j] - lower) - seen.bisect_left(F[j] - upper)
+        seen.add(F[j])
+    return count
+```
+
+`O(n log n)`.
+
+**Phase 3:** The multiset mutates between queries and the queries are order-statistic (the SortedList / merge-sort-with-counting rows). This is the F-side twin of LC 34: LC 34 is Fiber on a monotone `f`; this is Fiber on a non-monotone `F`, counted.
+
+### VII.6 LC 2447 Number of Subarrays With GCD Equal to K (non-group Integral)
+
+**Problem.** Count subarrays whose element-gcd equals `k`.
+
+**Phase 1:** The aggregate is an **Integral** over `(ℤ≥0, gcd, 0)` — idempotent, no inverses, so no prefix-difference and no FTC route (Route 2 relaxation doesn't telescope for `gcd`). Count directly, using: over subarrays ending at a fixed right endpoint, the gcd takes only `O(log V)` distinct values (each leftward extension that changes the gcd at least halves it).
+
+| Parameter | Value |
+|-----------|-------|
+| `f` | subarray gcd |
+| side | f |
+| operation | Integral (aggregate), counted at `= k` |
+| monoid | `(ℤ≥0, gcd, 0)`, idempotent, **not** a group |
+
+**Phase 2:** per-endpoint distinct-gcd compression.
+
+```python
+from math import gcd
+
+def subarray_gcd_count(nums, k):
+    count = 0
+    prev = []                                  # (gcd, #subarrays) ending at previous index
+    for x in nums:
+        cur = []
+        for g, c in [(x, 1)] + [(gcd(x, gv), cc) for gv, cc in prev]:
+            if cur and cur[-1][0] == g:        # gcd non-increasing leftward -> equal values adjacent
+                cur[-1] = (g, cur[-1][1] + c)
+            else:
+                cur.append((g, c))
+        count += sum(c for g, c in cur if g == k)
+        prev = cur
+    return count
+```
+
+`O(n log V)`.
+
+**Phase 3:** The non-group companion to the `(ℤ, +)` Integrals (LC 303, 795). With no inverse for `gcd`, neither prefix-difference nor the FTC constraint-relaxation route is available; the per-endpoint distinct-value structure is the idempotent-semigroup substitute (cf. the bitwise-OR exercise in `range-count-exercises.py`).
+
 ---
 
 ## Part VIII — When the Framework Applies
@@ -671,6 +758,8 @@ These problems fit the framework's *language* — they involve a Layer-0 op or a
 - Multi-dimensional generalizations (2D prefix sums, 2D BIT, sweep line). Framework applies pointwise but the geometric setup is auxiliary.
 - Problems where the Tier-1 insight requires constructing a non-obvious synthetic predicate (e.g., LC 540 Single Element in Sorted Array — parity-based predicate). The Inversion template applies cleanly *once* the predicate is found; finding it is creative work outside the framework.
 - **Linear-recurrence / matrix-exponentiation problems** (LC 70, 509, 552, 790, 935, 1220). These formally compute an Integral `⊕_{x ∈ [0, n)} f = Mⁿ` on the non-commutative monoid `(M_k, ·, I)` with constant `f = M`. But the speedup (binary lifting, `O(log n)` via repeated squaring) is licensed by `f` being constant — a structural property on `f` itself, not on `Y`. The categorical unification with FTC stops at "both are monoid-folds"; FTC's prefix-difference and binary lifting's doubling are different mechanisms exploiting different structures. These problems are framework-*adjacent*: in scope as instances of the Integral op, out of scope for any framework-derived speedup prediction.
+
+- **Query-pattern / DP-convexity techniques.** Persistent segment trees (offline range order-statistics), parallel / offline binary search (many monotone queries resolved together), the Aliens / WQS / Lagrangian trick (monotonicity supplied by DP convexity plus a `λ`-penalty), and wavelet trees / fractional cascading (static Fiber-count with `O(1)` random access). Each is a Layer-0 or Integral operation whose speedup is licensed by the *query pattern* or by *DP convexity*, not by a property of `Y` or a Layer-2 monotone parameter — so the framework names the operation but not the speedup.
 
 (LC 162 Find Peak is *not* at the limit: the slope predicate `nums[mid] < nums[mid+1]` is monotone, so the Inversion template applies directly. It belongs in Family B above — binary search on a synthetic predicate.)
 
