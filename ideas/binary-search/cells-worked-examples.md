@@ -203,4 +203,4 @@ For an experienced programmer learning the framework:
 4. **Cross to (Image, Point)** — LC 50 — and realize that even direct function evaluation has algorithmic structure when the function has form (recursion on binary representation, etc.).
 5. **Then start asking, on each new problem: "what's the functor and which cell?"** — and the parametric template falls out.
 
-The framework is structural. It gives the student a stable conceptual frame in which every binary-search-flavored algorithm is one of four moves on a monotone functor. New problems become exercises in functor-and-cell identification.
+The framework is structural. It gives the student a stable conceptual frame in which every binary-search-flavored algorithm is a move on a monotone functor `f` and its two adjoints. New problems become exercises in functor-and-cell identification.

@@ -62,7 +62,7 @@ def min_eating_speed(piles, h):
     def feasible(k):
         return sum((p + k - 1) // k for p in piles) <= h
 
-    lo, hi = 1, max(piles)               # bounds for lam (speed k)
+    lo, hi = 1, max(piles) + 1           # bounds for lam (speed k), half-open
     while lo < hi:
         mid = lo + (hi - lo) // 2
         if feasible(mid):                # the monotone predicate
@@ -108,7 +108,7 @@ def search_range(nums, target):
         return lo
 
     left = f_lo(target)                  # smallest i with nums[i] >= target
-    right = f_lo(target + 1) - 1         # largest  i with nums[i] <= target
+    right = f_lo(target + 1) - 1         # largest i with nums[i] <= target; == f_hi(target) for integer values
     if left > right:                     # validity: target absent
         return [-1, -1]                  # empty-preimage sentinel
     return [left, right]

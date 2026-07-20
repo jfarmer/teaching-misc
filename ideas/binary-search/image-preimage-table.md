@@ -12,12 +12,12 @@ For a monotone `f : Λ → Y` (with both totally ordered), here's the formal tab
 - `f(S) := {f(λ) : λ ∈ S}` for `S ⊆ Λ` — standard image.
 - `f⁻¹(T) := {λ ∈ Λ : f(λ) ∈ T}` for `T ⊆ Y` — standard preimage.
 - For monotone `f`:
-  - The image of an interval is an interval: `f([a, b]) = [f(a), f(b)]` (with closure caveats for strict vs. non-strict monotonicity).
+  - The image of an interval is contained in an interval: `f([a, b]) ⊆ [f(a), f(b)]`, with equality only when `f` is onto that interval; for discrete `Y` it is in general the proper subset `{f(λ) : a ≤ λ ≤ b}`. (Contrast the next line: the preimage of an interval genuinely *is* an interval.)
   - The preimage of an interval is an interval (or empty): `f⁻¹([y₁, y₂]) = [f_lo(y₁), f_hi(y₂)]`.
 - **Galois adjoints** of a monotone non-decreasing `f` (with `f_lo` / `f_hi` rendering cleanly in browsers):
   - **Lower adjoint** (`bisect_left`-style): `f_lo(y) := min{λ ∈ Λ : f(λ) ≥ y}`
   - **Upper adjoint** (`bisect_right`-style): `f_hi(y) := max{λ ∈ Λ : f(λ) ≤ y}`
-  - These satisfy the Galois connection `f(λ) ≥ y ⟺ λ ≥ f_lo(y)`, the order-theoretic identity that makes binary search correct (proved below).
+  - These satisfy the Galois connection `f(λ) ≥ y ⟺ λ ≥ f_lo(y)`, the order-theoretic identity that pins down which value the search returns (proved below).
 
 ## Proof of the Galois connection
 
@@ -48,6 +48,8 @@ Both directions established, so `f(λ) ≥ y ⟺ λ ≥ f_lo(y)`. ∎
 ```
 f(λ) ≤ y   ⟺   λ ≤ f_hi(y),     where f_hi(y) := max{λ : f(λ) ≤ y}.
 ```
+
+The dual additionally needs that every non-empty subset bounded above has a maximum, so `max{λ : f(λ) ≤ y}` is attained. Both hold on any finite chain; a well-ordered infinite chain such as `ℕ` satisfies the min-side but not the max-side.
 
 ## Proof that `(f_lo, f)` is a Galois connection
 
@@ -182,7 +184,7 @@ The names "lower" and "upper" refer to position in `Λ` (both maps have codomain
 
 The Galois adjunction is what pins down *which value* binary search computes. The bi-implication says: "the predicate `f(λ) ≥ y` is monotone in `λ`, and its transition point is exactly `f_lo(y)`." The unit and counit say: `f_lo(y)` rounds `y` up to a value `f` actually attains, and `f` then maps it back to a `y'` with `y' ≥ y` (so the round-trip overshoots when `y` isn't in the image of `f`, but is exact when it is). These are the algebraic invariants that characterize the *result* the search returns.
 
-Recognizing the adjoint triple `f_lo ⊣ f ⊣ f_hi` gives a clean way to talk about all of `bisect_left`, direct evaluation, and `bisect_right` as members of one structured triple — and it's the order-theoretic content of why both versions of binary search are correct simultaneously. They're querying different adjoints of the same `f`.
+Recognizing the adjoint triple `f_lo ⊣ f ⊣ f_hi` gives a clean way to talk about all of `bisect_left`, direct evaluation, and `bisect_right` as members of one structured triple — and it names which adjoint each version of binary search computes. They're querying different adjoints of the same `f`.
 
 ## Categorical perspective: where are the functors?
 
@@ -257,9 +259,9 @@ These are the same round-trip inequalities derived earlier, now read as componen
 
 For the algorithms in this framework: nothing operational. The one nugget worth keeping is that the round-trip `f ∘ f_lo : Y → Y` is the **closure operator** "round `y` up to the next value `f` attains" (and `f_lo ∘ f : Λ → Λ` the dual interior operator, "earliest `λ` with the same image"). The heavier machinery — adjoint functor theorems, monads/comonads in general, length-4 adjoint strings and geometric morphisms in topos theory — is real but decorative here; see Mac Lane, *Categories for the Working Mathematician*, ch. IV, if you want it.
 
-## Why this proof matters for binary search
+## Why this proof matters: it identifies the search's target
 
-The Galois connection is exactly what makes binary search correct. The argument:
+The Galois connection identifies the value binary search returns — `f_lo(y)`. The argument that the halving finds it:
 
 1. Binary search relies on a **monotone Boolean predicate** on the chain `Λ`. The predicate `P(λ) := [f(λ) ≥ y]` is monotone non-decreasing in `λ` because `f` is monotone non-decreasing — if `f(λ) ≥ y` and `λ' ≥ λ`, then `f(λ') ≥ f(λ) ≥ y`, so `P(λ')` holds.
 
@@ -273,14 +275,12 @@ Without the Galois connection, "find the smallest `λ` with `f(λ) ≥ y`" would
 
 ## Why this is exhaustive
 
-The four cells enumerate all combinations of two binary structural choices:
+The four cells combine two structural choices:
 
-- **Direction**: are we querying `f` (Λ → Y) or `f⁻¹` (Y → Λ)?
-- **Granularity**: is the query at a point or over an interval?
+- **Granularity**: is the query at a point or over an interval? This is forced — the order-convex subsets of a chain are exactly points and intervals, so there is no third granularity.
+- **Direction**: are we querying `f` (Λ → Y) or its adjoints (Y → Λ)? This is a convenient arrangement rather than a forced dichotomy: there is one forward map `f` but *two* adjoints (`f_lo`, `f_hi`), so "preimage" is really two operations (see framework.md §I.2).
 
-These are forced by the structure of "interrogating a monotone map": there's no third direction (`f` and `f_lo` / `f_hi` are the only maps in the picture) and no third granularity (a single element or an interval — there's no in-between for totally ordered domains).
-
-The **four cells** therefore exhaust the algorithmic primitives associated with a monotone parametric family. Higher-level patterns (segment trees, BITs, persistent structures, parametric search proper) are *implementations* of these primitives, often optimized for batches or dynamic updates.
+So the **four cells** are the working picture for a monotone parametric family. Higher-level patterns (segment trees, BITs, persistent structures, parametric search proper) are *implementations* of these primitives, often optimized for batches or dynamic updates.
 
 ## Where common algorithmic moves fit
 
@@ -290,7 +290,7 @@ The **four cells** therefore exhaust the algorithmic primitives associated with 
 | Direct function call | (Image, point) | Cost = `eval(f)`. |
 | Prefix sum / cumulative table | (Image, range) | Aggregator `A` = sum; precompute once for O(1) per range query. |
 | Sliding window / two pointers | (Image, range) | Aggregator `A` is incrementally updatable. |
-| Inclusion-exclusion (`F(b) − F(a−1)`) | (Image, range) | Aggregator `A` = count or sum, with `F` the cumulative form. |
+| Inclusion-exclusion (`F(b+1) − F(a)`) | (Image, range) | Aggregator `A` = count or sum, with `F` the strictly-below cumulative form. |
 | Segment tree / Fenwick tree | (Image, range) | When `f` is dynamic; O(log n) per range query. |
 | Binary search | (Preimage, point) | The canonical primitive of this cell. |
 | Parametric search (Megiddo) | (Preimage, point) | Generalization with a parallel-decision speedup. |

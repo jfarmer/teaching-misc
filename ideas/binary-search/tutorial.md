@@ -139,7 +139,7 @@ These are the only two non-trivial cases. Empty set and whole set are degenerate
 two directions (image, preimage) × two shapes (point, range) = four cells
 ```
 
-The **point/range** split is a genuine theorem: the order-convex subsets of a chain are exactly points and intervals (above), so there's no third shape. The **image/preimage** split isn't symmetric in the same way — there's one forward map `f` but *two* adjoints (`f_lo`, `f_hi`), so "preimage" is really two operations and the clean 2×2 is a convenient arrangement, not a second theorem. Four cells is the right working picture; just don't read the grid as a symmetry it doesn't have.
+The **point/range** split is a genuine theorem: the order-convex subsets of a chain are exactly points and intervals (above), so there's no third shape. The **image/preimage** split isn't symmetric in the same way — there's one forward map `f` but *two* adjoints (`f_lo`, `f_hi`), so "preimage" is really two operations and the clean 2×2 is a convenient arrangement, not a second theorem. Four cells is the right working picture, with the direction axis understood as the one map `f` plus its two adjoints.
 
 ---
 
@@ -162,7 +162,7 @@ The most common implementations:
 
 ```python
 def query(a, b):
-    return F(b) - F(a - 1)
+    return F(b + 1) - F(a)
 ```
 
 **Prefix sum / precomputation**:
@@ -222,6 +222,8 @@ def f_hi(y):
     return lo
 ```
 
+(This is a round-up variant of the upper adjoint; `framework.md` and the `.py` files use an equivalent `res`-sentinel form — same `f_hi(y) = max{λ : f(λ) ≤ y}`.)
+
 In Python's `bisect` module:
 
 - `bisect_left(arr, target)` = `f_lo(target)`
@@ -250,7 +252,7 @@ Read the cells in this order — the central case first, then the degenerate com
 
 | Cell | Problem | What's filled in |
 |------|---------|-----------------|
-| **Cell 3 (Preimage, Point)** | LC 875 Koko Eating Bananas | `lo, hi = 1, max(piles)`; predicate is `feasible(k) = total_hours(k) ≤ h`. |
+| **Cell 3 (Preimage, Point)** | LC 875 Koko Eating Bananas | `lo, hi = 1, max(piles) + 1`; predicate is `feasible(k) = total_hours(k) ≤ h`. |
 | **Cell 4 (Preimage, Range)** | LC 34 First and Last Position | `f(i) = nums[i]`; preimage of `target` is `[f_lo(target), f_lo(target+1)−1]`. |
 | **Cell 2 (Image, Range)** | LC 303 Range Sum (Immutable) | identity = `0`; combine = `+`; inverse = `−`; query = `F[b+1] − F[a]`. |
 | **Cell 1 (Image, Point)** | LC 1011 Capacity to Ship (eval-only) | `f(cap) = days_needed(weights, cap)` via scan-and-pack — exactly the `f` that the full LC 1011 (Cell 3) inverts. |
@@ -315,7 +317,7 @@ For each problem, identify: (a) the input space `Λ`, (b) the output space `Y`, 
 
 ### Subtler / mixed cells
 
-16. **LC 162 Find Peak Element.** Find any local maximum in an unsorted array. *(Hint: not literally monotone, but the slope direction is monotone-ish — bisect on which side is rising.)*
+16. **LC 162 Find Peak Element.** Find any local maximum in an unsorted array. *(Hint: the slope predicate `nums[i] < nums[i+1]` is monotone — true then false across the peak — so bisect on it directly.)*
 17. **LC 4 Median of Two Sorted Arrays.** *(Hard; binary search on partition position. `f(i) = "is partition (i, j) valid?"` for forced `j`.)*
 
 ---

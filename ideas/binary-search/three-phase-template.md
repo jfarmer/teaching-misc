@@ -65,7 +65,7 @@ These choices select the template. They do *not* select an algorithm.
 
 ## Phase 2 — Templates
 
-Each template is the most direct expression of its operation. The framework's premise is **monotonicity** — `f_lo` and `f_hi` are *defined* on a monotone function, so binary search is the natural body, not an optimization layered on top. Linear scan would only fit a non-monotone predicate, which isn't in this framework.
+Each template is the most direct expression of its operation. `f_lo` and `f_hi` are *defined* on a monotone predicate, so binary search is the body of the Inversion template — evaluate at each midpoint and halve. Monotonicity is required per-operation (Inversion, Fiber), not globally; the FTC route below runs on non-monotone `f` (see `framework.md` §I.1).
 
 ```python
 # --- EVALUATION ---
@@ -123,7 +123,7 @@ def integral(f, a, b, combine, identity):
     return acc
 ```
 
-These are the "gospel scribe" versions: literal transcription of the framework. The `f_lo` / `f_hi` versions are already efficient because monotonicity is built into the framework's premise. The `integral` version is the slow baseline; Phase 3 may make it fast.
+These are the "gospel scribe" versions: literal transcription of the framework. The `f_lo` / `f_hi` versions are already efficient because the Inversion templates presuppose a monotone predicate. The `integral` version is the slow baseline; Phase 3 may make it fast.
 
 ### Plus: the running-F template (when F evolves)
 
@@ -161,7 +161,7 @@ Each optimization is licensed by a *specific* structural property. The student s
 | **Sparse table** | Static data, idempotent aggregate (max, min, gcd, or): overlapping halves give `O(1)` range queries | `O(log n)` per query on static idempotent data |
 | **Merge sort with counting** | Batched Fiber-counting on non-monotone `F` | Streaming queries on a multiset |
 
-Note that **binary search isn't listed** — it's already baked into the `f_lo` / `f_hi` templates, because monotonicity is the framework's premise. If you write `f_lo` or `f_hi` from the templates above, binary search is what you get.
+Note that **binary search isn't listed** — it's already baked into the `f_lo` / `f_hi` templates, because those templates presuppose a monotone predicate. If you write `f_lo` or `f_hi` from the templates above, binary search is what you get.
 
 Critically: **none of the optimizations below is automatic from the framework**. Each is a separate decision triggered by a structural property the student must notice. The framework gives the baseline; the student adds optimizations one at a time, each with a stated reason.
 
@@ -239,7 +239,7 @@ def min_eating_speed(piles, h):
     return f_lo(feasible, 1, max(piles) + 1)   # plug into Inversion template
 ```
 
-This runs at full speed because binary search is baked into the template — monotonicity of `feasible` (faster speed never hurts) is the framework's premise, not an optimization. The conceptual structure — "find the smallest feasible speed" — is staring at you in plain prose.
+This runs at full speed because binary search is baked into the template — `feasible` is monotone (faster speed never hurts), which is what the Inversion template needs. The conceptual structure — "find the smallest feasible speed" — is staring at you in plain prose.
 
 ### Phase 3: optimizations
 
@@ -449,4 +449,4 @@ Three phases, three artifacts:
 | 2 | Transparent code from the template | Verify correctness on small inputs |
 | 3 | Optimized code with licensed moves | Achieve required complexity |
 
-Permission to write slow code at Phase 2 is the pedagogical move. The framework gives the *what*; optimization gives the *how fast*. Mixing the two — which is what I'd been doing in earlier walks — obscures both.
+Permission to write slow code at Phase 2 is the pedagogical move. The framework gives the *what*; optimization gives the *how fast*. Mixing the two obscures both.

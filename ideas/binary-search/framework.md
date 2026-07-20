@@ -22,7 +22,7 @@ Every mathematical claim here is standard; the contribution is the synthesis and
 - **Finite / discrete calculus** (§I.5, §VI.2). `Δ`, `Σ`, the discrete FTC, and the antidifferentiation rules are textbook finite calculus: Boole (1860), Jordan (1939), Graham–Knuth–Patashnik, *Concrete Mathematics* §2.6. The prefix-sum-as-discrete-integral framing is *already* explicit in competitive-programming pedagogy (PEGWiki, *Prefix sum array and difference array*), so we cite it rather than claim it.
 - **Range-query complexity** (§I.4, Part V). The "which algebraic structure → which data structure" mapping has a genuine complexity backbone, not just folklore: the group-vs-semigroup gap is a theorem (Yao, STOC 1982; Alon–Schieber, 1987).
 
-One result we lean on but don't prove: the two-pointer / sliding-window monotonicity rule (Part V) is the degenerate 1-D case of the total-monotonicity / Monge–SMAWK theory of DP speedups (Aggarwal–Klawe–Moran–Shor–Wilber 1987; Yao 1980). We use the special case and point to the general one.
+One result we lean on but don't prove: the two-pointer / sliding-window monotonicity rule (Part V) is the 1-D shadow of the monotone-optimum property that the total-monotonicity / Monge–SMAWK theory of DP speedups exploits in 2-D (Aggarwal–Klawe–Moran–Shor–Wilber 1987; Yao 1980). We use the special case and point to the general one.
 
 ---
 
@@ -56,18 +56,18 @@ Let `Λ` and `Y` be **chains** (totally ordered sets). Let `f : Λ → Y` be a f
 
 In code: `Λ` is the input space (array indices, candidate answers, value bounds), `Y` is the output space (values, counts, booleans). Where monotonicity is required, it means "as input grows, output grows or stays the same" (or the dual: non-increasing).
 
-The reason monotonicity isn't global: the Integral / FTC route (Part VI) operates on functions `f` that are typically *not* monotone — `f(B) = #{S : P(S) = B}` bounces around with `B`. What's monotone in those problems is `F`, derived from `f ≥ 0`. The framework should not require monotonicity of `f` for those problems to fit.
+The Integral / FTC route (Part VI) runs on `f` that need not be monotone — `f(B) = #{S : P(S) = B}` bounces around with `B`; there it is the antidifference `F` that is monotone, from `f ≥ 0`.
 
 ### I.2 The adjoint triple
 
-For a monotone `f` between **complete** chains — in particular any finite chain, so any array or bounded candidate range — two **Galois adjoints** exist:
+For a monotone `f` on a **finite** chain — any array, any bounded candidate range — two **Galois adjoints** exist:
 
 ```
 f_lo(y)  =  min { λ ∈ Λ  :  f(λ) ≥ y }
 f_hi(y)  =  max { λ ∈ Λ  :  f(λ) ≤ y }
 ```
 
-Completeness is what makes the `min` and `max` attained; on a finite chain it is automatic, and the `bisect` boundary returns (`n` from `bisect_left`, `−1` from `bisect_right − 1`) are the `±∞` sentinels for a value with no witness.
+On a finite chain the `min` and `max` are always attained, so both adjoints are defined; the `bisect` boundary returns (`n` from `bisect_left`, `−1` from `bisect_right − 1`) are the `±∞` sentinels for a value no `λ` reaches. (For infinite chains the condition is well-foundedness — `f_lo` needs every nonempty subset bounded below to have a minimum, `f_hi` the dual — equivalently that `f` has no jumps; see `image-preimage-table.md`.)
 
 By the **Galois biconditional**:
 
@@ -209,7 +209,7 @@ From the problem statement, name:
 | **adjoint** (if Inversion) | Low or high? | `f_lo` / `f_hi` |
 | **monoid** (if Integral) | Aggregator on `Y` | `+`, `max`, `min`, `xor`, ... |
 
-Monotonicity is *not* a column in this table — it's a per-operation condition (see §I.1). If the chosen operation is Inversion or Fiber on `f`, then `f` (or the predicate constructed from `f`) must be monotone; if the operation is Inversion or Fiber on `F`, then `F` must be monotone (typically derived from `f ≥ 0`).
+Monotonicity is a per-operation condition (see §I.1), not a parameter fixed up front. If the chosen operation is Inversion or Fiber on `f`, then `f` (or the predicate constructed from `f`) must be monotone; if it is Inversion or Fiber on `F`, then `F` must be monotone (typically from `f ≥ 0`).
 
 ### III.2 Cheat sheets
 
@@ -232,7 +232,7 @@ The Integral is needed exactly when the problem **aggregates values over a range
 
 Two large families where Integral is *never* needed:
 
-**Family A — Sorted-array search.** `f(i) = nums[i]` for sorted `nums`. Pure Inversion or Fiber on `f`. Examples: LC 704, 35, 34, 162, 33, 81, 153, 154, 540, 1095, 4.
+**Family A — Sorted-array search.** `f(i) = nums[i]` for sorted `nums`. Pure Inversion or Fiber on `f`. Examples: LC 704, 35, 34. (Rotated-array, peak, parity, and median problems — 33, 81, 153, 154, 162, 540, 1095, 4 — are *not* plain `f(i) = nums[i]`; they run Inversion on a constructed monotone predicate. See §VIII.2 and Family B.)
 
 **Family B — Binary search on the answer.** `f(λ) = feasibility(λ)` or `monotone_quantity(λ)`. Inner Evaluation may sum over fixed data, but doesn't need FTC machinery. Examples: LC 875, 1011, 1482, 1283, 410, 668, 719, 2071.
 
@@ -250,7 +250,7 @@ The Integral becomes mandatory for:
 
 The conceptually transparent translation of each operation. Templates are correct first; optimization is Phase 3.
 
-**Note on monotonicity in `f_lo` / `f_hi`.** The premise of the Inversion templates is monotonicity of the predicate — that's what makes binary search the natural body, not an optimization layered on top. (Monotonicity is *not* a global framework premise; see §I.1.) Linear scan would only fit non-monotone predicates, which aren't in scope for these templates.
+**Note on monotonicity in `f_lo` / `f_hi`.** The Inversion templates take a monotone predicate, so binary search is the body — evaluate the predicate at each midpoint and halve. Inversion needs monotonicity; the other operations do not (see §I.1).
 
 ```python
 # --- EVALUATION ---
@@ -393,7 +393,7 @@ The FTC route fires whenever the question has the shape "count / aggregate over 
 - `Y` is a monoid `(Y, ⊕, 0)` for `F = Σf` to be well-defined.
 - `Y` is a group for the prefix-difference form `F(b) ⊖ F(a)`.
 
-`f` itself can be any function on a chain valued in `Y`. In typical counting problems, `f(B) = #{S : P(S) = B}` is *not* monotone — counts vary up and down with `B`. The antidifference `F(B) = #{S : P(S) < B}` is monotone non-decreasing because `f ≥ 0`, but this monotonicity is *derived*, not assumed, and isn't used by FTC itself (only by later Inversion on `F`, if any).
+`f` itself can be any function on a chain valued in `Y`. In typical counting problems, `f(B) = #{S : P(S) = B}` is *not* monotone — counts vary up and down with `B`. The antidifference `F(B) = #{S : P(S) < B}` happens to be monotone (from `f ≥ 0`), which a later Inversion on `F` could use; FTC itself does not need it.
 
 The FTC walk constructs `F` from `f` as "integration-style reasoning" — the discrete analog of finding an antiderivative in continuous calculus. The student is doing genuine derivation work: applying rules (symbolic, constraint relaxation, or bijective) to produce `F` from `f`.
 
@@ -452,7 +452,7 @@ F(B) = Σ_S [P(S) < B]                      (half-open: F is "strictly below B")
 
 **Antidifference relaxes the predicate from `= B` to `< B`.**
 
-Why: `[P(S) = B] = [P(S) < B + 1] − [P(S) < B]`, so summing over `S` gives `f = ΔG` for `G(B) = Σ_S [P(S) < B]`. This is the finite difference of an indicator — the `f = ΔF` relation of §I.5 for a counting `f`. It is the standard **"atMost" trick**: `count(P = B) = atMost(B) − atMost(B − 1)`, with range form `count(P ∈ [a, b]) = atMost(b) − atMost(a − 1)`.
+Why: `[P(S) = B] = [P(S) < B + 1] − [P(S) < B]`, so summing over `S` gives `f = ΔG` for `G(B) = Σ_S [P(S) < B]`. This is the finite difference of an indicator — the `f = ΔF` relation of §I.5 for a counting `f`. In half-open form, with `F(B) = #{S : P(S) < B}`: `count(P = B) = F(B + 1) − F(B)` and `count(P ∈ [a, b]) = F(b + 1) − F(a)`. (Competitive-programming folklore calls this the **"atMost" trick**, where `atMost(B) = F(B + 1)`.)
 
 Pedagogically useful when the relaxed predicate is *easier* than the original. For `P = max`: "max < B" reduces to "all elements < B," which has run-length structure. For `P = |S|` or `P = sum(S)`, similar simplifications often exist.
 
@@ -701,8 +701,6 @@ A stuck student asks "which phase am I in?" The answer narrows the bug to a thir
 ---
 
 ## Appendix — Open Questions for Feedback
-
-Questions that earlier drafts asked have been resolved in the body and retired: the coend framing has been removed (§I.4); the three-vs-two Layer-0 operation count is addressed by §I.3's footnote; the framework's positioning has been committed in the front matter ("diagnostic + classifier + library of templates, not a derivation system").
 
 The remaining open questions:
 
