@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Binary Tree Shapes</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<div id="app">
+
+  <header class="masthead">
+    <h1>Binary Tree Shapes</h1>
+    <p class="tagline">
+      Every structurally distinct binary tree with <em>n</em> nodes.
+      How many there are is the <em>n</em>th Catalan number.
+    </p>
+  </header>
+
+  <section class="controls" aria-label="Controls">
+    <div class="control control--n">
+      <label for="n-number">nodes</label>
+      <input id="n-number" type="number" min="0" max="12" value="4" inputmode="numeric">
+      <input id="n-range" type="range" min="0" max="12" value="4" aria-label="number of nodes">
+    </div>
+
+    <label class="control control--toggle">
+      <input id="group-toggle" type="checkbox">
+      <span>group by left subtree size</span>
+    </label>
+
+    <label class="control control--toggle">
+      <input id="calc-toggle" type="checkbox">
+      <span>show Catalan calculations</span>
+    </label>
+  </section>
+
+  <section class="summary" id="summary" aria-live="polite"></section>
+
+  <section id="output" class="output"></section>
+
+  <nav class="pager" id="pager" aria-label="Pagination"></nav>
+
+  <footer class="colophon">
+    <p>
+      Before turning anything on: given the shapes for <em>n</em>, can you predict
+      how many there will be for <em>n</em>+1?
+    </p>
+    <p id="explain" hidden>
+      A tree of <em>n</em> nodes picks a root, then splits the remaining
+      <em>n</em>&#8722;1 nodes between the two subtrees. Every split is a different
+      family of shapes, and no shape belongs to two families &mdash; so the counts
+      for the families just add up. That single choice is the whole recurrence.
+    </p>
+  </footer>
+
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

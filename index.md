@@ -19,6 +19,7 @@ Teaching materials for data structures and algorithms.
 
 ## Interactive Visualizations
 
+- [Binary Tree Shapes](binary-trees/tree-shapes/) — every distinct binary tree on *n* nodes
 - [Triangulation](triangulation.html)
 - [Triangulation (v1 — equation)](triangulation-v1-equation.html)
 - [Triangulation (v2 — all choices)](triangulation-v2-allchoices.html)

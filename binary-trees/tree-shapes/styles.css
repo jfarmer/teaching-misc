@@ -1,0 +1,277 @@
+/* ==========================================================================
+   Binary Tree Shapes — theme
+
+   Everything tweakable lives in the :root block below. The tree geometry
+   variables are not decorative: app.js reads them with getComputedStyle and
+   lays the SVG out from those numbers, so changing --node-gap or
+   --level-height here actually re-shapes the drawings.
+   ========================================================================== */
+
+:root {
+  color-scheme: dark light;
+
+  /* ---- palette ---------------------------------------------------------- */
+  --bg:            #14141f;
+  --surface:       #1b1b28;
+  --surface-hover: #23233450;
+  --border:        #2e2e42;
+  --border-strong: #3d3d57;
+
+  --text:       #e9e9f2;
+  --text-dim:   #9b9bb2;
+  --text-faint: #64647d;
+
+  --accent:      #f1c40f;
+  --accent-dim:  #b8960c;
+  --accent-wash: #f1c40f1a;
+
+  /* ---- tree geometry (read by app.js) ------------------------------------ */
+  --node-gap:     26px;  /* horizontal distance between adjacent in-order slots */
+  --level-height: 32px;  /* vertical distance between depths */
+  --node-radius:   5px;
+  --tree-padding:  8px;  /* breathing room inside each tree's SVG box */
+
+  /* ---- tree ink ---------------------------------------------------------- */
+  --edge-color:   var(--text-faint);
+  --edge-width:   1.5px;
+  --node-fill:    var(--accent);
+  --node-stroke:  transparent;
+  --node-stroke-width: 0;
+  --root-fill:    var(--accent);
+
+  /* ---- layout ------------------------------------------------------------ */
+  --page-max:   1120px;
+  --card-min:    132px;
+  --gap:          14px;
+  --gap-lg:       26px;
+  --radius:        8px;
+  --radius-sm:     5px;
+
+  /* ---- type -------------------------------------------------------------- */
+  --font: 'SF Mono', 'Fira Code', 'JetBrains Mono', ui-monospace, SFMono-Regular,
+          Menlo, Consolas, monospace;
+  --fs-sm:   12px;
+  --fs-base: 13px;
+  --fs-lg:   15px;
+  --fs-title: 22px;
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg:            #fbfbfd;
+    --surface:       #ffffff;
+    --surface-hover: #f0f0f5;
+    --border:        #e2e2ea;
+    --border-strong: #c9c9d6;
+
+    --text:       #1c1c28;
+    --text-dim:   #5c5c72;
+    --text-faint: #9a9ab0;
+
+    --accent:      #b8860b;
+    --accent-dim:  #8a6508;
+    --accent-wash: #b8860b14;
+  }
+}
+
+/* ========================================================================== */
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: var(--fs-base);
+  line-height: 1.6;
+  padding: var(--gap-lg) var(--gap);
+  -webkit-font-smoothing: antialiased;
+}
+
+#app { max-width: var(--page-max); margin: 0 auto; }
+
+em { color: var(--accent); font-style: normal; }
+
+/* ---- masthead ------------------------------------------------------------ */
+
+.masthead { margin-bottom: var(--gap-lg); }
+
+.masthead h1 {
+  font-size: var(--fs-title);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.tagline {
+  color: var(--text-dim);
+  font-size: var(--fs-base);
+  margin-top: 4px;
+  max-width: 60ch;
+}
+
+/* ---- controls ------------------------------------------------------------ */
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gap) var(--gap-lg);
+  padding: var(--gap) 0;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+.control { display: flex; align-items: center; gap: 10px; }
+
+.control label, .control--toggle span {
+  color: var(--text-dim);
+  font-size: var(--fs-sm);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+input[type="number"] {
+  width: 62px;
+  padding: 5px 8px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  font-family: inherit;
+  font-size: var(--fs-lg);
+  text-align: center;
+  outline: none;
+}
+input[type="number"]:focus-visible { border-color: var(--accent); }
+
+input[type="range"] {
+  width: 190px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.control--toggle { cursor: pointer; user-select: none; }
+.control--toggle input { accent-color: var(--accent); cursor: pointer; }
+
+/* ---- summary ------------------------------------------------------------- */
+
+.summary { padding: var(--gap) 0 0; }
+
+.count-line { font-size: var(--fs-lg); }
+.count-line .catalan { color: var(--accent); font-weight: 600; }
+
+.recurrence {
+  color: var(--text-dim);
+  font-size: var(--fs-sm);
+  margin-top: 6px;
+  overflow-x: auto;
+  white-space: nowrap;
+  padding-bottom: 2px;
+}
+.recurrence .term { color: var(--text); }
+
+.notice { color: var(--text-faint); font-size: var(--fs-sm); margin-top: 6px; }
+
+/* ---- output grid --------------------------------------------------------- */
+
+.output { padding: var(--gap) 0; }
+
+.group-header {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: var(--gap-lg) 0 var(--gap);
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+  font-size: var(--fs-sm);
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.group-header:first-child { margin-top: 0; }
+.group-header .split { color: var(--text); }
+.group-header .tally { color: var(--accent); margin-left: auto; text-transform: none; }
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--card-min), 1fr));
+  gap: var(--gap);
+}
+
+.tree-card {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: calc(var(--level-height) * 3 + var(--tree-padding) * 2);
+  padding: var(--tree-padding);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  transition: border-color 120ms ease, background 120ms ease;
+}
+.tree-card:hover { border-color: var(--border-strong); background: var(--surface-hover); }
+
+.tree-card svg { max-width: 100%; height: auto; display: block; }
+
+.edge {
+  stroke: var(--edge-color);
+  stroke-width: var(--edge-width);
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.node {
+  fill: var(--node-fill);
+  stroke: var(--node-stroke);
+  stroke-width: var(--node-stroke-width);
+}
+.node--root { fill: var(--root-fill); }
+
+.empty-tree {
+  color: var(--text-faint);
+  font-size: var(--fs-lg);
+}
+
+/* ---- pager --------------------------------------------------------------- */
+
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--gap);
+  padding: var(--gap) 0;
+}
+.pager:empty { display: none; }
+
+.pager button {
+  padding: 5px 14px;
+  background: var(--surface);
+  color: var(--text-dim);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  font-family: inherit;
+  font-size: var(--fs-sm);
+  cursor: pointer;
+  transition: color 120ms ease, border-color 120ms ease;
+}
+.pager button:hover:not(:disabled) { color: var(--text); border-color: var(--accent); }
+.pager button:disabled { opacity: 0.35; cursor: default; }
+
+.pager .position { color: var(--text-dim); font-size: var(--fs-sm); }
+
+/* ---- colophon ------------------------------------------------------------ */
+
+.colophon {
+  margin-top: var(--gap-lg);
+  padding-top: var(--gap);
+  border-top: 1px solid var(--border);
+  color: var(--text-faint);
+  font-size: var(--fs-sm);
+  max-width: 70ch;
+}
+
+@media (max-width: 560px) {
+  :root { --card-min: 104px; --gap-lg: 18px; }
+  input[type="range"] { width: 130px; }
+}
