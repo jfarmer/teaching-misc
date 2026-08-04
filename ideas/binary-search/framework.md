@@ -80,6 +80,8 @@ Together, `(f_lo, f, f_hi)` form an **adjoint triple**, written `f_lo ⊣ f ⊣ 
 
 The biconditional fixes the *specification* of `f_lo` / `f_hi` — which value the search returns. The adjoint triple gives the vocabulary; the algorithm underneath is ordinary binary search.
 
+**What the monotonicity hypothesis buys.** Preimages exist for *any* function whatsoever — that is the base-change triple `Σ ⊣ Δ ⊣ Π`, which needs no structure. Monotonicity is what makes a fiber an *interval*, so that `f⁻¹(y) = [f_lo(y), f_hi(y)]` is representable by two endpoints and computable by two binary searches. When it fails, the fibers must be stored instead of located — a tally rather than an adjoint (§VII.7). See `image-preimage-table.md`, *The base-change triple*.
+
 This is the *only* categorical content needed for most of the framework. The triple has a built-in **asymmetry**: two adjoints go `Y → Λ` (the preimage direction) and one map goes `Λ → Y` (the image direction). That asymmetry is structural, and it is why the operation table is not a clean 2×2 (see §I.3).
 
 ### I.3 Layer 0: the three core operations
@@ -319,6 +321,9 @@ class RunningF:
     def update(self, v, delta=1):              # point update on f
         self.f[v] = self.f.get(v, 0) + delta
 
+    def f_eval(self, v):
+        return self.f.get(v, 0)
+
     def F_eval(self, threshold):               # F(threshold) = sum f(v) for v < threshold
         return sum(c for v, c in self.f.items() if v < threshold)
 
@@ -476,7 +481,7 @@ The rule always yields a valid antidifference; the useful question is whether th
 
 ## Part VII — Worked Examples
 
-Six examples spanning the framework: Inversion (Koko), Integral-via-FTC (LC 795), F-side Inversion (LC 209), Running F (LC 315), F-side Fiber (LC 327), and a non-group Integral (LC 2447).
+Seven examples spanning the framework: Inversion (Koko), Integral-via-FTC (LC 795), F-side Inversion (LC 209), Running F (LC 315), F-side Fiber (LC 327), a non-group Integral (LC 2447), and a swept Running F (LC 2025).
 
 ### VII.1 LC 875 Koko Eating Bananas (Inversion)
 
@@ -632,7 +637,7 @@ Per step: query `F(nums[i])` (count of seen values `< nums[i]`), then update `f(
 | `F` | running CDF (strictly below) |
 | side | F |
 | operation | Evaluation (per step) |
-| monoid | `(ℕ, +)`, group |
+| monoid | `(ℤ, +)`, group (counts live in `ℕ`, but the prefix-difference needs the inverses of `ℤ`) |
 
 **Phase 2:** (slow baseline using `RunningF` template)
 
@@ -737,6 +742,119 @@ def subarray_gcd_count(nums, k):
 
 **Phase 3:** The non-group companion to the `(ℤ, +)` Integrals (LC 303, 795). With no inverse for `gcd`, neither prefix-difference nor the FTC constraint-relaxation route is available; the per-endpoint distinct-value structure is the idempotent-semigroup substitute (cf. the bitwise-OR exercise in `range-count-exercises.py`).
 
+### VII.7 LC 2025 Maximum Number of Ways to Partition an Array (Running F, swept)
+
+**Problem.** Array `nums`; you may change at most one element to `k`. A pivot `p` (`1 ≤ p < n`) is *balanced* when `sum(nums[:p]) == sum(nums[p:])`. Maximize the number of balanced pivots in the resulting array.
+
+**Phase 1.** Two constructions stack.
+
+*The values.* A pivot's balance is a prefix aggregate — the **F-side trigger**. With prefix sums `P(p) = Σ_{i<p} nums[i]`, define the **imbalance** `g(p) = leftSum − rightSum = 2·P(p) − total`. Balanced ⟺ `g(p) = 0`. `g` is an affine image of the prefix sum, non-monotone.
+
+*The edit as a shift.* Changing index `j` by `d = k − nums[j]` does not rebuild `g`; it shifts each imbalance by a fixed amount depending only on which side of the pivot `j` lands (`total` moves by `d` too):
+
+```
+j on p's left  (j < p):   g(p) → g(p) + d   ⟹  balanced iff g(p) = −d
+j on p's right (j ≥ p):   g(p) → g(p) − d   ⟹  balanced iff g(p) =  d
+```
+
+So one edit's payoff is a **point evaluation of the count distribution over imbalances**, taken on each side of `j`:
+
+```
+payoff(j)  =  #{p ≤ j : g(p) = d}  +  #{p > j : g(p) = −d}
+           =  f_left(d)            +  f_right(−d)
+```
+
+where `f_left`, `f_right` are two running count distributions (the `RunningF` `f`) over pivots left / right of the sweep index `j`.
+
+| Parameter | Value |
+|-----------|-------|
+| `f₀(i)` | `nums[i]` (raw) |
+| `F₀(p)` | prefix sum `P(p)`; imbalance `g(p) = 2·P(p) − total`, non-monotone |
+| `f` | count distribution over imbalances: `f(v) = #{p : g(p) = v}` (a `RunningF`) |
+| side | F (the values are prefix aggregates; the count is the running distribution over them) |
+| operation | Evaluation of `f` at a point (point mass, not a CDF), swept over the edit index `j` |
+| monoid | `(ℤ, +)`, group |
+
+**The point-mass query.** The query is `f(v)` — a point mass, not a CDF. That is `RunningF.f_eval`, and it is plain Layer-0 **Evaluation**: per §I.1 it requires *no* structure beyond the function itself, because `RunningF` stores `f` explicitly.
+
+On this problem's value axis it *also* coincides with the width-1 Integral. In the half-open convention (§I.7) the singleton `{v}` is `[v, v + 1)`, so
+
+```
+f(v)  =  F_range(v, v + 1)  =  F(v + 1) − F(v)  =  ΔF(v)
+```
+
+by the discrete FTC — the `f = ΔF` relation of §I.5. **That identification is not universal**, and its two links carry different preconditions: `f(v) = ∫_{[v, v+1)} f` needs a *successor* on the value axis (it fails on a dense axis — with `f = {0.5: 1}`, `F_range(0, 1) = 1` but `f(0) = 0`) and holds for any monoid; `∫_{[v, v+1)} f = F(v+1) ⊖ F(v)` needs `Y` to be a *group* (it fails for `max` / `gcd` / `or`, where `F` is non-cancellative and no difference recovers `f`). Both hold here — integer imbalances, `(ℤ, +)` — so the FTC reading is available on top of the Evaluation reading, which is what makes the point read principled rather than a reach past the API.
+
+**Phase 2:** literal `RunningF` translation — two distributions, rebuilt per `j`.
+
+```python
+def max_balanced_splits(nums, k):
+    n = len(nums)
+    P = [0] * (n + 1)
+    for t in range(n):
+        P[t + 1] = P[t] + nums[t]
+    total = P[n]
+    g = [2 * P[p] - total for p in range(1, n)]     # imbalance of pivot p is g[p - 1]
+
+    def point(rf, v):                               # f(v) = F_range(v, v+1): the width-1 Integral
+        return rf.F_range(v, v + 1)
+
+    all_pivots = RunningF()
+    for v in g:
+        all_pivots.update(v)
+    best = point(all_pivots, 0)                     # do-nothing: f(0)
+
+    for j in range(n):
+        left, right = RunningF(), RunningF()        # rebuilt from scratch — no incrementality yet
+        for p in range(1, n):
+            (left if p <= j else right).update(g[p - 1])
+        d = k - nums[j]
+        best = max(best, point(left, d) + point(right, -d))
+    return best
+```
+
+`O(n²)`. Correct and transparent: every query is `RunningF.F_range` on a width-1 interval.
+
+**Phase 3.** Two *independently* licensed moves — this problem needs both:
+
+- **Opt 1 — Layer-2 scan (§I.6).** The partition boundary `j` advances monotonically, so as `j` steps forward **exactly one pivot migrates** from `right` to `left`. Replaces the per-`j` rebuild with two `update()` calls.
+- **Opt 2 — point-mass read.** The query is always a half-open **singleton**, never a genuine threshold, so `F_range`'s `O(|f|)` scan collapses to `f_eval`'s `O(1)` hash read. Licensed by the Evaluation reading above, which needs no structure — the FTC identification is the *motivation*, not the license.
+
+Together `O(n²) → O(n)`:
+
+```python
+def max_balanced_splits(nums, k):
+    n = len(nums)
+    P = [0] * (n + 1)
+    for t in range(n):
+        P[t + 1] = P[t] + nums[t]
+    total = P[n]
+    g = [2 * P[p] - total for p in range(1, n)]
+
+    left, right = RunningF(), RunningF()
+    for v in g:
+        right.update(v)                             # every pivot starts right of j = 0
+    best = right.f_eval(0)                          # do-nothing: f(0)          [Opt 2]
+
+    for j in range(n):
+        if j >= 1:                                  # pivot p = j migrates right → left  [Opt 1]
+            v = g[j - 1]
+            right.update(v, -1)
+            left.update(v, +1)
+        d = k - nums[j]
+        best = max(best,
+                   left.f_eval(d) + right.f_eval(-d))       # f_left(d) + f_right(−d)   [Opt 2]
+    return best
+```
+
+Licenses stated: Opt 1 — "the sweep parameter `j` is monotone, so `answer(j)` is one scan with `O(1)` incremental state." Opt 2 — "the query is a point evaluation of `f`, which `RunningF` stores explicitly, so no scan over `f` is needed."
+
+Migration leaves zero-count entries in `left.f` / `right.f`; `f_eval` reads those as absent, so pruning them is hygiene, not correctness. (`collections.Counter` is precisely `RunningF.f` with `__missing__` returning 0, and is the idiomatic stand-in once Opt 2 is applied.)
+
+**The pairing with LC 315 (VII.4).** Both are `RunningF` over a non-monotone value axis; they diverge on *which* Phase-3 row applies. LC 315 evaluates the **CDF** (`F_eval`), `f` **mutates by point updates as data streams in**, and queries are **random-access** — so it upgrades to a **data structure** (BIT / SortedList). Here the underlying multiset of imbalances is **static** — only its *partition* at `j` moves, and monotonically, so each step is a single `±1` migration — and the query is a point mass rather than a threshold. So it upgrades to a **scan** plus an `O(1)` read, no data structure. Same template, opposite optimization rows: the data-structure upgrade and the scan upgrade are the two ways the framework pays for a non-monotone running distribution, selected by whether the query parameter is random-access or monotone.
+
+**No parity special-casing.** `g(p) = 2·P(p) − total` is always an integer of fixed parity, so when `total + d` is odd the lookup keys `d` / `−d` miss every stored imbalance and contribute 0 automatically. Keying on the *raw* prefix `P(p)` instead of the centered imbalance would force an explicit `(total + d) even` guard to avoid a floor-division phantom key — the centering is what makes parity implicit.
+
 ---
 
 ## Part VIII — When the Framework Applies
@@ -747,7 +865,7 @@ def subarray_gcd_count(nums, k):
 - Binary search on a synthetic monotone predicate — feasibility (LC 875, 1011, 410), slope direction (LC 162 Find Peak), or other constructed monotone quantity.
 - Range sum / aggregate queries (Integral with group `Y`).
 - Counting subarrays / subsequences with a property (Integral via FTC + constraint relaxation).
-- Running CDF / count-distribution queries (F-side Evaluation with mutation).
+- Running CDF / count-distribution queries (F-side Evaluation with mutation) — including the swept, point-mass variant where the distribution is static and the sweep index is what moves, upgraded by a Layer-2 scan rather than a data structure (LC 2025, §VII.7).
 - Fiber-counting on non-monotone `F` (with BIT / merge sort / SortedList).
 
 ### VIII.2 At the limit (formally in scope, speedup not framework-derived)

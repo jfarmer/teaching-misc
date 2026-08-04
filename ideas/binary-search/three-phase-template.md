@@ -139,6 +139,9 @@ class RunningF:
     def update(self, v, delta=1):              # point update on f
         self.f[v] = self.f.get(v, 0) + delta
 
+    def f_eval(self, v):
+        return self.f.get(v, 0)
+
     def F_eval(self, threshold):               # F(threshold) = sum f(v) for v < threshold
         return sum(c for v, c in self.f.items() if v < threshold)
 

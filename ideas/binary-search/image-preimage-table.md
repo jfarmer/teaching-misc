@@ -259,6 +259,115 @@ These are the same round-trip inequalities derived earlier, now read as componen
 
 For the algorithms in this framework: nothing operational. The one nugget worth keeping is that the round-trip `f ∘ f_lo : Y → Y` is the **closure operator** "round `y` up to the next value `f` attains" (and `f_lo ∘ f : Λ → Λ` the dual interior operator, "earliest `λ` with the same image"). The heavier machinery — adjoint functor theorems, monads/comonads in general, length-4 adjoint strings and geometric morphisms in topos theory — is real but decorative here; see Mac Lane, *Categories for the Working Mathematician*, ch. IV, if you want it.
 
+## The base-change triple: what monotonicity actually buys
+
+A *second* adjoint triple is in play — the **base-change triple**
+
+```
+Σ_g  ⊣  Δ_g  ⊣  Π_g
+```
+
+— and separating it from `f_lo ⊣ f ⊣ f_hi` says precisely what the monotonicity hypothesis is doing.
+
+For **any** function `g : S → V` between **any** sets — no order, no monotonicity, no structure whatsoever — the substitution (base-change / reindexing) functor `Δ_g` pulls a family on `V` back to a family on `S`. On subsets it is the preimage:
+
+```
+Δ_g : P(V) → P(S),     Δ_g(T) = g⁻¹(T) = {s ∈ S : g(s) ∈ T}
+```
+
+and it has both a left and a right adjoint — dependent sum and dependent product along `g`. In the poset (truth-value) case these are the quantifiers, Lawvere's reading of `∃` and `∀` as adjoints to substitution:
+
+```
+Σ_g(A) = {v : ∃ s ∈ g⁻¹(v), s ∈ A}   =  g(A),  the direct image      ("∃")
+Π_g(A) = {v : ∀ s ∈ g⁻¹(v), s ∈ A}   =  {v : g⁻¹(v) ⊆ A}             ("∀")
+```
+
+The triple exists unconditionally: `Δ_g` preserves arbitrary unions and intersections, and powersets are complete lattices, so both adjoints follow.
+
+Note the **dual arrangement** relative to our triple. Base change puts the *backward* map `Δ_g` in the middle with *forward* adjoints; `f_lo ⊣ f ⊣ f_hi` puts the *forward* map `f` in the middle with *backward* adjoints. They are different objects living on different categories — families over `V` and `S`, versus the chains themselves.
+
+### The bridge
+
+When `Λ` and `Y` are chains and `f` is monotone, the fiber is order-convex, so
+
+```
+Δ_f({y})  =  f⁻¹(y)  =  [ f_lo(y), f_hi(y) ]
+```
+
+The Galois adjoints are the **endpoints of the base-change fiber**: `f_lo ⊣ f ⊣ f_hi` is base change *compressed to two numbers by the order*. The Fiber validity test `f_lo(y) > f_hi(y) ⟺ y ∉ image(f)` is exactly the statement that the compressed interval is empty.
+
+That gives a one-line answer to what the monotonicity hypothesis of framework.md §I.1 buys:
+
+> **Preimages always exist. Monotonicity is what makes them intervals** — hence representable by two endpoints, hence computable by two binary searches.
+
+### Σ once you leave truth values: the tally and the Integral
+
+`Σ_g` is a **fold over each fiber**, so it needs somewhere to land — and which monoid it lands in is exactly the enrichment. This framework uses three rungs of it, with `1` the constant family (so `Σ_g(1)(v)` folds over `g⁻¹(v)`):
+
+| `Σ_g` valued in | `Σ_g(1)(v)` computes | appears here as |
+|---|---|---|
+| truth values `({⊥, ⊤}, ∨)` | is the fiber `g⁻¹(v)` non-empty? | `∃` — the image test `y ∈ image(f)` |
+| counts `(ℕ, +)` | `#g⁻¹(v)`, the fiber cardinality | **the tally** — `RunningF.f`, read by `f_eval(v)` |
+| a general monoid `(Y, ⊕, 0)` | `⊕` folded over the fiber | **the Integral** (framework.md §I.4) |
+
+So `RunningF.f` is literally `Σ_g(1)` — the constant family pushed forward along the gap map, counted — and the framework's Integral is the same `Σ`, folded into an arbitrary monoid instead of into `ℕ`.
+
+This also makes §I.4's structural requirement non-arbitrary. The Integral needs a monoid **because `Σ` is a fiberwise fold and a fold needs somewhere to land**; `Δ` needs nothing, which is exactly why Evaluation and base change are free (§I.1) while the Integral is the one operation carrying a precondition on `Y`.
+
+### When monotonicity fails
+
+For non-monotone `g`, the fiber `g⁻¹(v)` is an arbitrary subset with no endpoints to compress to. Base change survives untouched — it never needed order — but its *representation* cannot: the fibers must be stored. The computational realization is a hash keyed by value, holding `|g⁻¹(v)|` (a tally) or `g⁻¹(v)` itself (buckets).
+
+| | fiber shape | representation | cost |
+|---|---|---|---|
+| `f` monotone | an interval | two endpoints | two binary searches, `O(log n)` |
+| `g` arbitrary | an arbitrary subset | one bucket/count per value | hash, `O(1)` per lookup, `O(n)` space |
+
+**Binary search is base change with order; a hash map is base change without it.** framework.md §VII.7 (LC 2025) is the worked non-monotone case: the gap map is non-monotone, so its fibers are tallied in a `RunningF` rather than located by adjoints.
+
+### Ends and coends: where the `min` / `max` formulas come from
+
+`Σ_g` and `Π_g` are the Kan extensions along `g` — the triple is `Lan_g ⊣ Δ_g ⊣ Ran_g` — and pointwise Kan extensions are *computed* by a coend and an end:
+
+```
+(Lan_g F)(v)  =  ∫^{s ∈ S}  V(g s, v) · F s          (coend;  ·  is the copower)
+(Ran_g F)(v)  =  ∫_{s ∈ S}  F s ^ V(v, g s)          (end;    ^  is the power)
+```
+
+So (co)ends are not adjacent to this material — they are the formulas for the maps in the triple.
+
+**The adjoints of `f` are an end and a coend.** For any adjunction `L ⊣ R`, co-Yoneda gives `R ≅ Lan_L(id)` and Yoneda gives `L ≅ Ran_R(id)`. Applied to `f_lo ⊣ f ⊣ f_hi`, both adjoints come out as Kan extensions of `id_Λ` **along the middle map `f`**; evaluating in a chain, where an end is an `inf` and a coend is a `sup`:
+
+```
+f_lo  =  Ran_f(id_Λ)  =  ∫_λ  λ ^ Y(y, f λ)   =  inf{λ : f(λ) ≥ y}     an END
+f_hi  =  Lan_f(id_Λ)  =  ∫^λ  Y(f λ, y) · λ   =  sup{λ : f(λ) ≤ y}     a COEND
+```
+
+Those right-hand sides are verbatim the definitions in *Notation conventions* above and in framework.md §I.2. **The definitions are not stipulations — they are the pointwise Kan formulas**, which is where their shape comes from.
+
+**A trap worth naming.** The pairing inverts relative to the obvious guess: the **lower** adjoint `f_lo` is the **end** (a limit, an `inf`), and the **upper** adjoint `f_hi` is the **coend** (a colimit, a `sup`). The canonical instance settles it — with `f` the inclusion `ℤ ↪ ℝ`:
+
+```
+ceiling  =  f_lo  =  END          floor  =  f_hi  =  COEND
+```
+
+This is the same lower/upper confusion the *Mnemonic* section warns about, one level up.
+
+**The other two sightings.** The tally is a coend, `Σ_g(1)(v) = ∫^s [g s = v] · 1 = #g⁻¹(v)`. And the Integral `∫_{[a,b)} f = ⊕_{λ ∈ [a,b)} f(λ)` is a coend over the *discrete* category of indices — so the framework's `∫` notation is not merely a calculus analogy, it is literally correct. All four operations are therefore (co)ends: Evaluation trivially, Inversion and Fiber as Kan extensions of `id` along `f`, the Integral as a coend over a discrete index category.
+
+**No machinery is doing any work.** Each of these degenerates:
+
+| setting | the (co)end becomes | why |
+|---|---|---|
+| thin categories (chains) | `inf` / `sup` | hom-objects are truth values, so the wedge / dinaturality condition is vacuous |
+| discrete categories (the tally, the Integral) | coproduct / fold over a fiber | no non-identity morphisms, so nothing to quotient by |
+
+Coend machinery earns its keep only when hom-objects are non-trivial — sets with automorphisms, vector spaces, a groupoid whose cardinality is being taken. Nothing here has that. The identification is exact and computes nothing you would not write directly; it is recorded because it explains where the `min` / `max` formulas come from, not because any algorithm follows from it.
+
+### Scope: how much of the triple is actually used
+
+`Δ_g` and `Σ_g` do the work: `Δ_g` is the fiber, `Σ_g` folded into `(ℕ, +)` is the tally, and `Σ_g(S)` appears incidentally as the tally's keyset — the image of `g` — so "key absent from the tally" is the non-monotone analogue of the emptiness test above. **`Π_g` is unused**: nothing in these problems asks whether an entire fiber satisfies a condition. The triple is named here because it explains the monotone / non-monotone boundary, grounds §I.4's monoid requirement, and identifies the `min` / `max` definitions as Kan formulas — not because all three maps are exercised, and not because the (co)end presentation computes anything new. No algorithm in this framework follows from any of it.
+
 ## Why this proof matters: it identifies the search's target
 
 The Galois connection identifies the value binary search returns — `f_lo(y)`. The argument that the halving finds it:
@@ -286,7 +395,8 @@ So the **four cells** are the working picture for a monotone parametric family. 
 
 | Move | Cell | Notes |
 |---|---|---|
-| Hash-map / array index | (Image, point) | Trivial, O(1). |
+| Array index / hash keyed by **input** | (Image, point) | Evaluates `f` at a point. Trivial, O(1). |
+| Hash keyed by **value** (tally / buckets) | (Preimage, point) | Stores the fibers `g⁻¹(v)` outright — `Σ_g(1)` in `(ℕ, +)`. The non-monotone substitute for binary search: O(1) per lookup, O(n) space. |
 | Direct function call | (Image, point) | Cost = `eval(f)`. |
 | Prefix sum / cumulative table | (Image, range) | Aggregator `A` = sum; precompute once for O(1) per range query. |
 | Sliding window / two pointers | (Image, range) | Aggregator `A` is incrementally updatable. |
