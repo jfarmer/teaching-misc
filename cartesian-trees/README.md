@@ -6,10 +6,10 @@ permalink: /cartesian-trees/
 # Cartesian Trees
 
 - [Interactive Cartesian tree construction](insertion.html)
-- [Monotonic stack exercises and worked solutions (Python)](monotonic_stack_cartesian.py)
-- [Additional Cartesian tree exercises and worked solutions (Python)](cartesian_tree_additional_exercises.py)
+- [Monotonic stack exercises and worked solutions](https://github.com/jfarmer/teaching-misc/blob/main/cartesian-trees/monotonic_stack_cartesian.py)
+- [Additional Cartesian tree exercises and worked solutions](https://github.com/jfarmer/teaching-misc/blob/main/cartesian-trees/cartesian_tree_additional_exercises.py)
 
-Download both Python files into the same directory to run the additional exercises.
+To run the exercises locally, download both files into the same directory: [monotonic_stack_cartesian.py](monotonic_stack_cartesian.py) and [cartesian_tree_additional_exercises.py](cartesian_tree_additional_exercises.py).
 
 ## Min-Heaps
 
