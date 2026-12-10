@@ -14,11 +14,11 @@ Download [monotonic_stack_cartesian.py](monotonic_stack_cartesian.py) and run `p
 
 A **min-heap** is a binary tree with the following property: the root of each subtree is smaller than all its descendants. Don't worry about duplicates for now.
 
-Folks sometimes say "binary heap" to mean a min-heap where the tree is complete, i.e,, every level except possibly the last is full and the nodes on the last level are as far left as possible. We don't care about that, here.
+Folks sometimes say "binary heap" to mean a min-heap where the tree is complete, i.e., every level except possibly the last is full and the nodes on the last level are as far left as possible. We don't care about that here.
 
-Say we have the array `[30, 10, 50]`. How any different min-heaps can we make with those three numbrs? Again, any shape is fair game so long as it satisfies the "min-heap property".
+Say we have the array `[30, 10, 50]`. How many different min-heaps can we make with those three numbers? Again, any shape is fair game so long as it satisfies the "min-heap property".
 
-In *any* min-heap, the smallest value is going to be the root. So, `10` is the root. What choices to we have for `30` and `50`?
+In *any* min-heap, the smallest value is going to be the root. So, `10` is the root. What choices do we have for `30` and `50`?
 
 - If 10 has two children, we get two trees. Either 30 is on the left or 50 is.
 - If 10 has one child, that child has to be 30 (otherwise `30` would be a descendant of `50`, violating the min-heap condition). Now we have two choices for where to put 30 and two choices for where to put 50.
@@ -45,9 +45,9 @@ Now, say we want to traverse the tree in a way that reproduces the original data
 2. (Recursively) construct an order-respecting min-heap out of everything to the minimum's left and right
 3. Make those the left and right subtrees, respectively
 
-Compare to a post-order DFS, for example. The first node you visit is the left-most node. If the minimum of your tree were the first element then the minimum couldn't be the root and the tree wouldn't be a min-heap.
+Compare to a post-order DFS, for example. The last node you visit is the root, so the minimum would have to come last in the array.
 
-So, for *some* data you can find a min-heap whose post-order traversal reproduces the original data, but there's *always* a min-heap whose in-order traversal does. In fact, that tree is unique. For any array there's exacty one min-heap whose in-order traversal reproduces the original data. That's the **Cartesian tree** for that array.
+So, for *some* data you can find a min-heap whose post-order traversal reproduces the original data, but there's *always* a min-heap whose in-order traversal does. In fact, that tree is unique. For any array there's exactly one min-heap whose in-order traversal reproduces the original data. That's the **Cartesian tree** for that array.
 
 Look at the six trees above. Which one visits `[30, 10, 50]` in order? Remember, an in-order traversal visits the left subtree, then the root, then the right subtree. Only the first one does. That's the **Cartesian tree** for `[30, 10, 50]`.
 
@@ -127,7 +127,7 @@ In that second tree, 50 already has 90 as its right child. If we make 50 the lef
 
 When performing an in-order traversal of any binary tree whatsoever, what node do we visit last? The node reached by starting at the root and going right as long as we can. That "right-most" node might have a left subtree, but we'll have visited that whole subtree before we visit the node itself (in-order).
 
-The "right-hand edge" of a tree is called its **right spine**.  Another way of saying the above is that the last node visited in-order is the last node on the tree's right spine. There's also the **left spine**, which consists of the nodes along the tree's left-most edge.
+The "right-hand edge" of a tree is called its **right spine**. Another way of saying the above is that the last node visited in-order is the last node on the tree's right spine. There's also the **left spine**, which consists of the nodes along the tree's left-most edge.
 
 When a new value is appended to our array it must become the right-most node in our tree, so that it will be visited last when we visit the nodes in-order. Naively placing it there isn't guaranteed to preserve the min-heap property, though, e.g., adding `20` to `[10,50,90]` by modifying the tree like this doesn't work:
 
@@ -145,7 +145,7 @@ When a new value is appended to our array it must become the right-most node in 
 
 We will reproduce the original array with an in-order traversal of this tree, but it's no longer a min-heap. First, `20` has to be a descendant of `10` since it's larger, and it has to be in `10`'s right subtree since it comes after it in the original array.
 
-But that right subtree also has to be a min-heap, which means `20` must be the root since it's the minimum `[50, 90, 20]`. If we want to visit `[50, 90]` first then that must be the left subtree of `[20]`.
+But that right subtree also has to be a min-heap, which means `20` must be the root since it's the minimum of `[50, 90, 20]`. If we want to visit `[50, 90]` first then that must be the left subtree of `20`.
 
 Where does a new value `x` have to go?
 
@@ -191,6 +191,14 @@ def cartesian_tree(array):
 Why is this `O(n)` if there's a loop inside the loop? Pick any node. How many times do we push it? Once. How many times *can* we pop it? Once. Over the whole array that's `n` pushes and at most `n` pops. The stack itself can grow to size `n` (on what input?).
 
 What about equal values? For `[10, 10]`, say we want the *first* 10 to be the root. We can use `(value, index)` to break ties. Since we read left to right, the strict `>` in the loop already does what we want. The second 10 becomes the right child of the first.
+
+## The Monotonic Stack
+
+A **monotonic stack** is a stack whose values remain in order as we push things onto it. The values are either monotonically increasing (never decreasing) or monotonically decreasing (never increasing). For example, to push `x` onto an increasing stack, we pop until the stack is empty or its top is less than or equal to `x`, then push `x`.
+
+The code that drives a monotonic stack is exactly the code that maintains the right spine of a Cartesian tree as we build it. A solution that uses a monotonic stack usually never constructs the tree itself. But the logic of the problem is almost always easier to express in terms of the tree than in terms of what gets pushed and popped.
+
+Think of the stack after each push as a snapshot of the tree's right spine at that moment. Look at it the other way around and the finished tree is a kind of time-lapse photo of the stack as we built it. We can still see the parts we popped, each tucked into the left subtree of the node that displaced it.
 
 ## Largest Rectangle in a Histogram
 
