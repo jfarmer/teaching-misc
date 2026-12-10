@@ -7,6 +7,7 @@ Teaching materials for data structures and algorithms.
 - [Arrays](arrays/)
 - [Backtracking](backtracking/)
 - [Binary Trees](binary-trees/)
+- [Cartesian Trees](cartesian-trees/)
 - [Dynamic Programming](dynamic-programming/)
 - [Graphs](graphs/)
 - [Linked Lists](linked-lists/)
@@ -20,6 +21,7 @@ Teaching materials for data structures and algorithms.
 ## Interactive Visualizations
 
 - [Binary Tree Shapes](binary-trees/tree-shapes/) — every distinct binary tree on *n* nodes
+- [Appending to a Cartesian Tree](cartesian-trees/insertion.html)
 - [Triangulation](triangulation.html)
 - [Triangulation (v1 — equation)](triangulation-v1-equation.html)
 - [Triangulation (v2 — all choices)](triangulation-v2-allchoices.html)
