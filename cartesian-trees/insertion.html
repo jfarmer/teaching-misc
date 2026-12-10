@@ -1,0 +1,659 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Appending to a Cartesian tree</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --paper: light-dark(#faf9f5, #171924);
+      --ink: light-dark(#21232b, #ededf2);
+      --muted: light-dark(#505462, #b6bbcc);
+      --rule: light-dark(#babcc2, #545968);
+      --spine-border: light-dark(#885416, #e4b56f);
+      --spine-fill: light-dark(#ffe6ae, #4b351e);
+      --compare: light-dark(#663866, #e4b5e4);
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; color: var(--ink); background: var(--paper); font: 1rem/1.5 system-ui, sans-serif; }
+    main { max-width: 64rem; margin: auto; padding: clamp(1rem, 4vw, 2.5rem); }
+    h1 { margin: 0 0 1.2rem; font: 500 clamp(1.8rem, 5vw, 2.8rem)/1.12 Georgia, serif; }
+    label, .controls { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
+    button, select, textarea { font: inherit; color: var(--ink); background: var(--paper); border: 1px solid var(--rule); border-radius: .3rem; padding: .45rem .8rem; min-height: 44px; }
+    button:enabled, select { cursor: pointer; }
+    select { max-width: 100%; }
+    button:disabled { opacity: .45; }
+    form { display: flex; align-items: end; flex-wrap: wrap; gap: .65rem 1rem; margin-top: .9rem; }
+    form label { display: grid; gap: .2rem; min-width: 0; }
+    textarea { field-sizing: content; max-height: 8rem; resize: vertical; width: 100%; font-family: ui-monospace, monospace; }
+    .starting-values { flex: 1 1 16rem; }
+    form label[hidden] { display: none; }
+    .new-value { flex: 0 1 8rem; }
+    #error { color: var(--compare); margin: .4rem 0; }
+    #play { background: var(--ink); color: var(--paper); min-width: 5rem; }
+    :focus-visible { outline: 3px solid var(--compare); outline-offset: 3px; }
+    .diagram { display: grid; grid-template-columns: minmax(0, 1fr) clamp(4.5rem, 15%, 8rem); margin: .5rem 0 0; }
+    .tree-panel, .stack-panel { display: flex; flex-direction: column; min-width: 0; }
+    .stack-panel { position: relative; border-left: 1px solid var(--rule); padding-left: clamp(.5rem, 2vw, 1.25rem); }
+    h2 { font-size: 1rem; margin: 0; font-weight: 600; }
+    .spine-key { font-size: .8rem; font-weight: normal; margin-left: .5rem; white-space: nowrap; }
+    .spine-key::before { content: ''; display: inline-block; vertical-align: middle; width: .8rem; height: .8rem; margin-right: .35rem; border: 2px solid var(--spine-border); border-radius: 50%; background: var(--spine-fill); }
+    .tree-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
+    .view-controls { display: flex; gap: .25rem; }
+    .view-controls button { padding-inline: .65rem; }
+    svg { display: block; width: 100%; height: clamp(15rem, 48vh, 32rem); }
+    svg.zoomed { cursor: grab; touch-action: none; }
+    svg.zoomed:active { cursor: grabbing; }
+    line { stroke: var(--muted); stroke-width: 2; }
+    .node-body { fill: var(--paper); stroke: var(--ink); stroke-width: 2; }
+    .on-spine .node-body { stroke: var(--spine-border); fill: var(--spine-fill); }
+    .pending .node-body { stroke: var(--compare); stroke-dasharray: 4 3; }
+    .tree-node, .tree-edge, .comparison {
+      transition: transform 280ms cubic-bezier(.38, 0, .2, 1), opacity 100ms;
+    }
+    .tree-edge.visible, .comparison.visible { transition-delay: 0ms, 130ms; }
+    .tree-edge, .comparison { opacity: 0; }
+    .visible { opacity: 1; }
+    .selection-ring { opacity: 0; fill: none; stroke: var(--compare); stroke-width: 2; }
+    .selected .selection-ring { opacity: .85; }
+    @media (prefers-reduced-motion: no-preference) {
+      @keyframes subtree-pulse {
+        0%, 65%, 100% { opacity: .35; }
+        35%, 85% { opacity: 1; }
+      }
+      .splicing .selected .selection-ring { animation: subtree-pulse 700ms ease-in-out; }
+      .splicing .selected, .splicing .internal-edge {
+        transition: transform 850ms cubic-bezier(.32, 0, .15, 1) 840ms;
+      }
+      .splicing .inserting {
+        transition: transform 710ms cubic-bezier(.22, .08, .2, 1) 920ms;
+      }
+      .splicing .cut-edge { transition: opacity 140ms ease-in 700ms; }
+      .splicing .join-edge { transition: transform 710ms cubic-bezier(.22, .08, .2, 1) 920ms, opacity 180ms ease-out 1530ms; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .tree-node, .tree-edge, .comparison { transition: none; }
+    }
+    .comparison line { stroke: var(--compare); stroke-width: 3; stroke-dasharray: 1 6; stroke-linecap: round; }
+    .comparison text { fill: var(--compare); font-weight: bold; stroke: var(--paper); stroke-width: 9; paint-order: stroke; stroke-linejoin: round; }
+    .compared .node-body { stroke-width: 3.5; }
+    svg text { text-anchor: middle; fill: var(--ink); font: 20px ui-monospace, monospace; }
+    .tree-node:not(.pending) .incoming-label { display: none; }
+    .incoming-label { font: 17px system-ui, sans-serif; fill: var(--muted); }
+    #stack { list-style: none; display: flex; flex-direction: column; overflow-y: auto; max-height: clamp(15rem, 48vh, 32rem); overflow-wrap: anywhere; gap: .2rem; width: 100%; max-width: 6.5rem; margin: auto 0 .75rem; padding: .25rem; border: solid var(--rule); border-width: 0 2px 2px; }
+    .stack-entry { list-style: none; text-align: center; font: 1rem/1.85 ui-monospace, monospace; background: var(--spine-fill); color: var(--ink); border: 2px solid var(--spine-border); border-radius: .2rem; }
+    .stack-entry.top::before { content: 'top '; font: .75rem system-ui, sans-serif; }
+    #stack .compared { outline: 2px dotted var(--compare); outline-offset: 1px; }
+    .departing { position: absolute; pointer-events: none; margin: 0; }
+    #stack:not(.scrollable) { overflow: visible; }
+    #stack .empty { background: none; border: 0; color: var(--muted); font-family: inherit; }
+    dl { border-block: 1px solid var(--rule); padding: .7rem 0; display: grid; grid-template-columns: auto 1fr; gap: .25rem 1rem; align-items: baseline; }
+    dt { color: var(--muted); }
+    dd { margin: 0; overflow-wrap: anywhere; font-family: ui-monospace, monospace; }
+    #caption { min-height: 3.2em; margin: 1rem 0 0; }
+    #condition { font: 600 1.35rem ui-monospace, monospace; color: var(--compare); margin-right: .5rem; }
+    #condition:not([hidden]) + #decision { font-weight: 600; }
+    #progress { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1 id="heading">Appending to a Cartesian tree</h1>
+    <label>Mode
+      <select id="mode">
+        <option value="append">One insertion</option>
+        <option value="build">Full construction</option>
+      </select>
+    </label>
+    <label>Example
+      <select id="example">
+        <option value="10,50,90,20">[10, 50, 90] + 20</option>
+        <option value="90,50,10,20">[90, 50, 10] + 20</option>
+        <option value="50,10,90,5">[50, 10, 90] + 5</option>
+        <option value="2,12,6,10,27,16,24,38,13">Branching tree (six-node spine) + 13</option>
+        <option value="" hidden>Custom</option>
+      </select>
+    </label>
+    <form id="inputs" novalidate>
+      <label class="starting-values"><span id="values-label">Existing tree (in-order)</span>
+        <textarea id="existing" rows="1" spellcheck="false">10, 50, 90</textarea>
+      </label>
+      <label class="new-value">Value to append
+        <textarea id="incoming" rows="1" spellcheck="false">20</textarea>
+      </label>
+      <button type="submit" id="show">Show insertion</button>
+    </form>
+    <p id="error" role="alert" hidden></p>
+    <div id="output">
+    <p id="caption" role="status"><span id="condition" hidden></span><span id="decision"></span></p>
+    <div class="diagram">
+      <section class="tree-panel">
+        <div class="tree-heading">
+          <h2>Tree <span class="spine-key">Right spine</span></h2>
+          <div class="view-controls" role="group" aria-label="Tree view">
+            <button type="button" id="zoom-out" aria-label="Zoom out">−</button>
+            <button type="button" id="zoom-in" aria-label="Zoom in">+</button>
+            <button type="button" id="fit">Fit tree</button>
+          </div>
+        </div>
+        <svg id="tree" viewBox="0 0 336 250" role="img" aria-label="Cartesian tree"></svg>
+      </section>
+      <section class="stack-panel">
+        <h2>Stack</h2>
+        <ol id="stack" aria-label="Stack, top to bottom"></ol>
+      </section>
+    </div>
+    <dl>
+      <dt>Last popped</dt><dd id="popped"></dd>
+    </dl>
+    <div class="controls">
+      <button id="back" type="button">Back</button>
+      <button id="next" type="button">Next</button>
+      <button id="play" type="button">Play</button>
+      <span id="progress"></span>
+    </div>
+    </div>
+    <noscript>Enable JavaScript to step through the insertion.</noscript>
+  </main>
+  <script>
+    const byId = (id) => document.getElementById(id);
+    const svg = byId('tree');
+    const example = byId('example');
+    const play = byId('play');
+    let frames, frameIndex, timer;
+    let nodeMarks, edgeMarks, edgeLayer, comparison, displayedFrame;
+    let inputValues, prefixSize, nodeRadius, fullBuildBounds;
+    const mode = byId('mode');
+    const stack = byId('stack');
+    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+
+    function insertionFrames(values) {
+      const nodes = values.map(value => ({ value, left: null, right: null }));
+      const spine = [];
+      const frames = [];
+      let root = null;
+
+      const incoming = nodes.length - 1;
+      for (let i = 0; i < incoming; i++) {
+        while (spine.length && nodes[spine.at(-1)].value > nodes[i].value) {
+          nodes[i].left = spine.pop();
+        }
+        if (spine.length) nodes[spine.at(-1)].right = i;
+        else root = i;
+        spine.push(i);
+      }
+
+      const value = values[incoming];
+      let cut = spine.length;
+      while (cut && values[spine[cut - 1]] > value) cut--;
+      const left = spine[cut] ?? null;
+      const parent = spine[cut - 1] ?? null;
+      const radius = nodeRadius;
+      // Nodes at the same depth have at least one intervening in-order index.
+      const column = radius + 10;
+      const comparisonGap = 2 * radius + 58;
+
+      // The displaced subtree is a suffix in array order. Leave room before it
+      // so it can slide left without moving the unaffected part of the tree.
+      let first = left;
+      while (first !== null && nodes[first].left !== null) first = nodes[first].left;
+      const shift = left === null ? 0 : (incoming - left) * column;
+      let attached = false;
+      let alongside = spine.at(-1);
+      let lastPopped = null;
+
+      function layout() {
+        const positions = [], edges = [], rightSpine = [];
+        const work = root === null ? [] : [[root, 0, true]];
+        while (work.length) {
+          const [i, depth, onSpine] = work.pop();
+          const offset = !attached && first !== null && i >= first ? shift : 0;
+          positions[i] = { x: i * column + offset, y: depth * 58 };
+          if (onSpine) rightSpine.push(i);
+          for (const side of ['left', 'right']) {
+            const child = nodes[i][side];
+            if (child === null) continue;
+            edges.push({ id: i + '-' + child, parent: i, child, side });
+            work.push([child, depth + 1, onSpine && side === 'right']);
+          }
+        }
+        return { positions, edges, rightSpine };
+      }
+
+      // During comparisons only the stack top and the incoming position change.
+      let scene = layout();
+      function record(message, compared = null, transfer = null) {
+        const at = scene.positions[alongside];
+        const waiting = attached ? null : { x: (at?.x ?? 0) + comparisonGap, y: at?.y ?? 0 };
+        frames.push({ ...scene, values, root, radius, comparisonGap, waiting,
+          stackSize: spine.length, left: lastPopped, compared, transfer,
+          pending: attached ? null : incoming, message });
+      }
+
+      if (!spine.length) record(`The tree is empty. Where does ${value} go?`);
+      while (spine.length) {
+        const top = spine.at(-1);
+        alongside = top;
+        const pop = spine.length > cut;
+        record(pop ? `True. Pop ${values[top]}.` : `False. Stop at ${values[top]}.`, top);
+        if (!pop) break;
+        lastPopped = spine.pop();
+        record(`Pop ${values[lastPopped]} from the stack. It's still in the tree.`);
+      }
+
+      attached = true;
+      if (parent === null) root = incoming;
+      else nodes[parent].right = incoming;
+      nodes[incoming].left = left;
+      scene = layout();
+      if (left === null) {
+        record(parent === null ? `Make ${value} the root.` : `Move ${value} into the empty right child slot of ${values[parent]}.`);
+      } else {
+        const message = parent === null
+          ? `${value} takes the root position. The whole tree at ${values[left]} moves to its left.`
+          : `Cut the link from ${values[parent]} to ${values[left]}. As ${value} takes that spot, the subtree at ${values[left]} moves to its left.`;
+        record(message, null, { first, incoming, cutEdge: parent === null ? null : parent + '-' + left });
+      }
+      spine.push(incoming);
+      record(`Push ${value}. Follow the right spine and you'll see the same nodes as on the stack.`);
+      return frames;
+    }
+
+    function element(tag, attributes, parent) {
+      const el = document.createElementNS(svg.namespaceURI, tag);
+      for (const [name, value] of Object.entries(attributes)) el.setAttribute(name, value);
+      parent.append(el);
+      return el;
+    }
+
+    function paddedBounds(minX, maxX, maxY, radius) {
+      const margin = Math.max(44, radius + 8);
+      return { x: minX - margin, y: -46, width: maxX - minX + 2 * margin, height: maxY + 76 };
+    }
+
+    function measureConstruction(values) {
+      const { positions, edges, comparisonGap, radius } = insertionFrames(values).at(-1);
+      // Appending can only move existing nodes deeper. Their final depths
+      // therefore cover every earlier tree, including the comparison heights.
+      const maxY = positions.reduce((bottom, p) => Math.max(bottom, p.y), 0);
+      let furthestTip = positions.at(-2)?.x ?? 0;
+      for (const { parent, child, side } of edges) {
+        if (side !== 'left') continue;
+        // A node keeps its original left child. At this insertion the old
+        // tip (parent - 1) was shifted right to make room for that subtree.
+        const shift = positions[parent].x - positions[child].x;
+        furthestTip = Math.max(furthestTip, positions[parent - 1].x + shift);
+      }
+      const maxX = Math.max(positions.at(-1).x, furthestTip + comparisonGap);
+      return paddedBounds(0, maxX, maxY, radius);
+    }
+
+    function measureInsertion() {
+      let minX = Infinity, maxX = -Infinity, maxY = 0;
+      function include({ x, y }) {
+        minX = Math.min(minX, x);
+        maxX = Math.max(maxX, x);
+        maxY = Math.max(maxY, y);
+      }
+      frames[0].positions.forEach(include);
+      frames.at(-1).positions.forEach(include);
+      for (const frame of frames) if (frame.waiting) include(frame.waiting);
+      return paddedBounds(minX, maxX, maxY, frames[0].radius);
+    }
+
+    function prepareDiagram(reuse) {
+      const { radius, comparisonGap } = frames[0];
+      const layouts = [frames[0], frames.at(-1)];
+      if (!reuse) {
+        bounds = fullBuildBounds ?? measureInsertion();
+        fitTree();
+        svg.replaceChildren();
+        edgeLayer = element('g', {}, svg);
+        edgeMarks = new Map();
+        comparison = element('g', { class: 'comparison' }, svg);
+        element('line', { x2: comparisonGap }, comparison);
+        element('text', { x: comparisonGap / 2, dy: '.35em' }, comparison).textContent = '>';
+        nodeMarks = [];
+      }
+      const activeEdges = new Set();
+      for (const frame of layouts) {
+        for (const { id, parent, child } of frame.edges) {
+          if (activeEdges.has(id)) continue;
+          activeEdges.add(id);
+          if (!edgeMarks.has(id)) {
+            const line = element('line', { class: 'tree-edge', y2: 58 }, edgeLayer);
+            edgeMarks.set(id, { line, parent, child });
+          }
+          edgeMarks.get(id).line.setAttribute('x2', frame.positions[child].x - frame.positions[parent].x);
+        }
+      }
+      for (const [id, { line }] of edgeMarks) {
+        if (activeEdges.has(id)) continue;
+        line.remove();
+        edgeMarks.delete(id);
+      }
+      const values = frames[0].values;
+      while (nodeMarks.length > values.length) nodeMarks.pop().remove();
+      while (nodeMarks.length < values.length) {
+        const group = element('g', { class: 'tree-node' }, svg);
+        element('ellipse', { class: 'selection-ring', rx: radius + 5, ry: 24 }, group);
+        element('ellipse', { class: 'node-body', rx: radius, ry: 19 }, group);
+        element('text', { dy: '.35em' }, group).textContent = values[nodeMarks.length];
+        element('text', { class: 'incoming-label', y: -27 }, group).textContent = 'Incoming';
+        nodeMarks.push(group);
+      }
+    }
+
+    let bounds, center, zoom, drag;
+    function fitTree() {
+      zoom = 1;
+      center = { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
+      updateView();
+    }
+
+    function updateView() {
+      if (!bounds || !svg.clientWidth || !svg.clientHeight) return;
+      const scale = Math.min(svg.clientWidth / bounds.width, svg.clientHeight / bounds.height) * zoom;
+      const w = svg.clientWidth / scale, h = svg.clientHeight / scale;
+      function clampCenter(pos, start, length, visible) {
+        if (visible >= length) return start + length / 2;
+        return Math.max(start + visible / 2, Math.min(start + length - visible / 2, pos));
+      }
+      center.x = clampCenter(center.x, bounds.x, bounds.width, w);
+      center.y = clampCenter(center.y, bounds.y, bounds.height, h);
+      svg.setAttribute('viewBox', [center.x - w / 2, center.y - h / 2, w, h].join(' '));
+      svg.classList.toggle('zoomed', zoom > 1);
+      svg.setAttribute('tabindex', zoom > 1 ? '0' : '-1');
+      byId('zoom-out').disabled = byId('fit').disabled = zoom === 1;
+      byId('zoom-in').disabled = scale >= 4;
+    }
+
+    function changeZoom(factor) {
+      if (zoom === 1 && factor > 1) {
+        const frame = frames[frameIndex];
+        center = { ...(frame.waiting ?? frame.positions.at(-1)) };
+      }
+      zoom = Math.max(1, zoom * factor);
+      updateView();
+    }
+
+    byId('fit').onclick = fitTree;
+    byId('zoom-in').onclick = () => changeZoom(1.5);
+    byId('zoom-out').onclick = () => changeZoom(1 / 1.5);
+    new ResizeObserver(updateView).observe(svg);
+    svg.onpointerdown = e => {
+      if (zoom === 1 || e.button !== 0) return;
+      drag = { x: e.clientX, y: e.clientY };
+      svg.setPointerCapture(e.pointerId);
+    };
+    svg.onpointermove = e => {
+      if (!drag || !svg.hasPointerCapture(e.pointerId)) return;
+      const scale = svg.viewBox.baseVal.width / svg.clientWidth;
+      center.x -= (e.clientX - drag.x) * scale;
+      center.y -= (e.clientY - drag.y) * scale;
+      drag = { x: e.clientX, y: e.clientY };
+      updateView();
+    };
+    svg.onlostpointercapture = () => { drag = null; };
+    svg.onkeydown = e => {
+      if (zoom === 1) return;
+      const dx = Number(e.key === 'ArrowRight') - Number(e.key === 'ArrowLeft');
+      const dy = Number(e.key === 'ArrowDown') - Number(e.key === 'ArrowUp');
+      if (!dx && !dy) return;
+      e.preventDefault();
+      center.x += dx * svg.viewBox.baseVal.width / 5;
+      center.y += dy * svg.viewBox.baseVal.height / 5;
+      updateView();
+    };
+
+    function move(mark, { x, y }) {
+      mark.style.transform = `translate(${x}px, ${y}px)`;
+    }
+
+    function draw(frame, forward) {
+      const { positions, edges, rightSpine, values, root, transfer, pending, compared } = frame;
+      const splicing = forward && transfer !== null;
+      svg.classList.toggle('splicing', splicing);
+      const selected = i => transfer !== null && transfer.first <= i && i < transfer.incoming;
+      const visibleEdges = new Set(edges.map(edge => edge.id));
+      for (const [id, { line, parent, child }] of edgeMarks) {
+        line.classList.toggle('cut-edge', id === transfer?.cutEdge);
+        line.classList.toggle('internal-edge', selected(parent) && selected(child));
+        line.classList.toggle('join-edge', transfer !== null && (parent === transfer.incoming || child === transfer.incoming));
+        move(line, positions[parent] ?? frame.waiting);
+        line.classList.toggle('visible', visibleEdges.has(id));
+      }
+
+      comparison.classList.toggle('visible', compared !== null);
+      if (compared !== null) {
+        move(comparison, positions[compared]);
+      }
+      nodeMarks.forEach((group, i) => {
+        group.classList.toggle('selected', selected(i));
+        group.classList.toggle('inserting', transfer?.incoming === i);
+        move(group, positions[i] ?? frame.waiting);
+        group.classList.toggle('on-spine', rightSpine.includes(i));
+        group.classList.toggle('compared', compared !== null && (i === pending || i === compared));
+        group.classList.toggle('pending', i === pending);
+      });
+      svg.setAttribute('aria-label', [
+        root === null ? 'Empty tree.' : `Root ${values[root]}.`,
+        ...edges.map(e => `${values[e.child]} is the ${e.side} child of ${values[e.parent]}.`),
+        frame.message,
+      ].join(' ').trim());
+    }
+
+    function stackEntry(frame, depth) {
+      const entry = document.createElement('li');
+      entry.className = 'stack-entry';
+      entry.textContent = frame.values[frame.rightSpine[depth]];
+      return entry;
+    }
+
+    function drawStack(frame, previous) {
+      const size = frame.stackSize;
+      const delta = previous ? size - previous.stackSize : 0;
+      stack.parentElement.querySelector('.departing')?.remove();
+      stack.querySelector('.empty')?.remove();
+      if (!previous || Math.abs(delta) > 1) {
+        stack.replaceChildren();
+        for (let j = size - 1; j >= 0; j--) stack.append(stackEntry(frame, j));
+      } else if (delta < 0) {
+        const entry = stack.firstElementChild;
+        const rect = entry.getBoundingClientRect();
+        entry.remove();
+        if (!reducedMotion.matches) {
+          const panel = stack.parentElement;
+          const bounds = panel.getBoundingClientRect();
+          entry.className = 'stack-entry departing';
+          entry.setAttribute('aria-hidden', 'true');
+          Object.assign(entry.style, { left: rect.left - bounds.left + 'px', top: rect.top - bounds.top + 'px', width: rect.width + 'px' });
+          panel.append(entry);
+          const lift = entry.animate([
+            { transform: 'translateY(0)', opacity: 1 },
+            { transform: 'translateY(-24px)', opacity: 0 },
+          ], { duration: 220, easing: 'ease-out', fill: 'forwards' });
+          lift.onfinish = () => entry.remove();
+        }
+      } else if (delta > 0) {
+        const entry = stackEntry(frame, size - 1);
+        stack.firstElementChild?.classList.remove('top', 'compared');
+        stack.prepend(entry);
+        if (!reducedMotion.matches) entry.animate([
+          { transform: 'translateY(-24px)', opacity: 0 },
+          { transform: 'translateY(0)', opacity: 1 },
+        ], { duration: 240, easing: 'ease-out' });
+      }
+      if (size) {
+        stack.firstElementChild.classList.add('top');
+        stack.firstElementChild.classList.toggle('compared', frame.compared !== null);
+      } else {
+        const empty = document.createElement('li');
+        empty.className = 'empty stack-entry';
+        empty.textContent = 'Empty';
+        stack.append(empty);
+      }
+      stack.classList.toggle('scrollable', stack.scrollHeight > stack.clientHeight + 1);
+    }
+
+    function render() {
+      const frame = frames[frameIndex];
+      if (frame !== displayedFrame) {
+        draw(frame, frameIndex > 0 && displayedFrame === frames[frameIndex - 1]);
+        drawStack(frame, displayedFrame);
+        displayedFrame = frame;
+      }
+      byId('popped').textContent = frame.left === null ? 'None' : frame.values[frame.left];
+      const condition = byId('condition');
+      condition.hidden = frame.compared === null;
+      condition.textContent = condition.hidden ? '' : `${frame.values[frame.compared]} > ${frame.values[frame.pending]}?`;
+      byId('decision').textContent = frame.message;
+      const progress = `${frameIndex + 1} / ${frames.length}`;
+      byId('progress').textContent = mode.value === 'build'
+        ? `Value ${prefixSize} of ${inputValues.length} · Step ${progress}` : progress;
+      byId('back').disabled = frameIndex === 0 && (mode.value === 'append' || prefixSize === 1);
+      byId('next').disabled = atEnd();
+      play.textContent = timer ? 'Pause' : atEnd() ? 'Replay' : 'Play';
+    }
+
+    function atEnd() {
+      return frameIndex === frames.length - 1 && prefixSize === inputValues.length;
+    }
+
+    function stop() {
+      clearTimeout(timer);
+      timer = null;
+    }
+
+    function setPrefix(size, reuse, last = false) {
+      prefixSize = size;
+      frames = insertionFrames(inputValues.slice(0, size));
+      frameIndex = last ? frames.length - 1 : 0;
+      prepareDiagram(reuse);
+    }
+
+    function load(values) {
+      stop();
+      inputValues = values;
+      nodeRadius = values.reduce((r, v) => Math.max(r, String(v).length * 6 + 6), 19);
+      fullBuildBounds = mode.value === 'build' ? measureConstruction(values) : null;
+      displayedFrame = null;
+      byId('error').hidden = true;
+      byId('output').hidden = false;
+      setPrefix(mode.value === 'build' ? 1 : values.length, false);
+      render();
+    }
+
+    function fillInputs(values) {
+      const build = mode.value === 'build';
+      document.title = byId('heading').textContent = build ? 'Building a Cartesian tree' : 'Appending to a Cartesian tree';
+      byId('existing').value = (build ? values : values.slice(0, -1)).join(', ');
+      byId('incoming').value = values.at(-1);
+      byId('incoming').parentElement.hidden = build;
+      byId('values-label').textContent = build ? 'Values in insertion order' : 'Existing tree (in-order)';
+      byId('show').textContent = build ? 'Show construction' : 'Show insertion';
+    }
+
+    function selectExample() {
+      const values = example.value.split(',').map(Number);
+      fillInputs(values);
+      load(values);
+    }
+
+    function number(token) {
+      return /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(token) ? Number(token) : NaN;
+    }
+
+    byId('inputs').oninput = () => {
+      stop();
+      example.value = '';
+      byId('error').hidden = true;
+      byId('output').hidden = true;
+    };
+
+    function readValues() {
+      const input = byId('existing').value.trim().replace(/^\[([\s\S]*)\]$/, '$1').trim();
+      const tokens = input ? input.replace(/,$/, '').trim().split(/\s*,\s*|\s+/) : [];
+      const values = tokens.map(number);
+      const invalid = values.findIndex(v => !Number.isFinite(v));
+      let message;
+      if (invalid !== -1) {
+        message = tokens[invalid] ? `“${tokens[invalid]}” at position ${invalid + 1} is not a finite number.`
+          : `Missing number at position ${invalid + 1}.`;
+      } else if (byId('incoming').parentElement.hidden) {
+        if (!values.length) message = 'Enter a value to start the construction.';
+      } else {
+        const incoming = number(byId('incoming').value.trim());
+        if (Number.isFinite(incoming)) values.push(incoming);
+        else message = 'Enter one finite number to append.';
+      }
+      if (!message) return values;
+      stop();
+      byId('output').hidden = true;
+      byId('error').textContent = message;
+      byId('error').hidden = false;
+      return null;
+    }
+
+    byId('inputs').onsubmit = event => {
+      event.preventDefault();
+      const values = readValues();
+      if (!values) return;
+      example.value = [...example.options].find(o => o.value === values.join(','))?.value ?? '';
+      load(values);
+    };
+
+    mode.onchange = () => {
+      const values = readValues();
+      if (!values) {
+        mode.value = byId('incoming').parentElement.hidden ? 'build' : 'append';
+        return;
+      }
+      fillInputs(values);
+      load(values);
+    };
+
+    function advance(direction) {
+      if (direction > 0 && frameIndex === frames.length - 1) setPrefix(prefixSize + 1, true);
+      else if (direction < 0 && frameIndex === 0) setPrefix(prefixSize - 1, true, true);
+      else frameIndex += direction;
+    }
+
+    function step(direction) {
+      stop();
+      advance(direction);
+      render();
+    }
+
+    function scheduleNext() {
+      const frame = frames[frameIndex];
+      let delay = 320;
+      if (frame.transfer) delay = reducedMotion.matches ? 600 : 1750;
+      else if (frame.compared !== null) delay = 640;
+      timer = setTimeout(() => {
+        advance(1);
+        if (atEnd()) stop();
+        else scheduleNext();
+        render();
+      }, delay);
+    }
+
+    byId('back').onclick = () => step(-1);
+    byId('next').onclick = () => step(1);
+    play.onclick = () => {
+      if (timer) stop();
+      else {
+        if (atEnd()) {
+          displayedFrame = null;
+          setPrefix(mode.value === 'build' ? 1 : inputValues.length, false);
+        }
+        scheduleNext();
+      }
+      render();
+    };
+    example.onchange = selectExample;
+    selectExample();
+  </script>
+</body>
+</html>
