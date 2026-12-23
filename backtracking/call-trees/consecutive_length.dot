@@ -1,0 +1,21 @@
+digraph ConsecutiveLength15 {
+  node [shape=circle, style=filled, fontname="Consolas",fillcolor=pink, fontcolor=black, fontsize=12, width=1.0, height=1.0];
+  edge [len=1.0, penwidth=1.0, arrowsize=1.0];
+  rankdir=TB;
+
+  label="consecutive_length(15)
+  15: How many terms?
+  The root has one child for every length short enough to fit
+  Each leaf shows the number of terms and the sum, if there is one";
+  labelloc=t;
+
+  root [label="15"];
+
+  n0 [label="1 term\n15"];
+  n1 [label="2 terms\n7+8"];
+  n2 [label="3 terms\n4+5+6"];
+  n3 [label="4 terms\n(none)"];
+  n4 [label="5 terms\n1+2+3+4+5"];
+
+  root -> {n0, n1, n2, n3, n4};
+}

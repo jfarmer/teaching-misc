@@ -1,0 +1,36 @@
+digraph WordsLastAAAA {
+  node [shape=circle, style=filled, fontname="Consolas",fillcolor=pink, fontcolor=black, fontsize=12, width=1.0, height=1.0];
+  edge [len=1.0, penwidth=1.0, arrowsize=1.0];
+  rankdir=TB;
+
+  label="words_last('aaaa', {'a', 'aa'})
+  aaaa: Where is the last cut?
+  Each node has one child for every word the text ends with
+  Each node shows what remains and the result; | marks each cut";
+  labelloc=t;
+
+  root [label="'aaaa'\n()"];
+
+  n0 [label="'aa'\naa"];
+  n1 [label="'aaa'\na"];
+
+  n0_0 [label="''\naa|aa"];
+  n0_1 [label="'a'\na|aa"];
+  n1_0 [label="'a'\naa|a"];
+  n1_1 [label="'aa'\na|a"];
+
+  n0_1_0 [label="''\na|a|aa"];
+  n1_0_0 [label="''\na|aa|a"];
+  n1_1_0 [label="''\naa|a|a"];
+  n1_1_1 [label="'a'\na|a|a"];
+
+  n1_1_1_0 [label="''\na|a|a|a"];
+
+  root -> {n0, n1};
+  n0 -> {n0_0, n0_1};
+  n0_1 -> {n0_1_0};
+  n1 -> {n1_0, n1_1};
+  n1_0 -> {n1_0_0};
+  n1_1 -> {n1_1_0, n1_1_1};
+  n1_1_1 -> {n1_1_1_0};
+}

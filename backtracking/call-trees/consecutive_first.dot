@@ -1,0 +1,31 @@
+digraph ConsecutiveFirst15 {
+  node [shape=circle, style=filled, fontname="Consolas",fillcolor=pink, fontcolor=black, fontsize=12, width=1.0, height=1.0];
+  edge [len=1.0, penwidth=1.0, arrowsize=1.0];
+  rankdir=TB;
+
+  label="consecutive_first(15)
+  15: What is the first term?
+  The root has one child for every first term from 1 to 15
+  Each leaf shows the first term and the sum, if there is one";
+  labelloc=t;
+
+  root [label="15"];
+
+  n0 [label="start 1\n1+2+3+4+5"];
+  n1 [label="start 2\n(none)"];
+  n2 [label="start 3\n(none)"];
+  n3 [label="start 4\n4+5+6"];
+  n4 [label="start 5\n(none)"];
+  n5 [label="start 6\n(none)"];
+  n6 [label="start 7\n7+8"];
+  n7 [label="start 8\n(none)"];
+  n8 [label="start 9\n(none)"];
+  n9 [label="start 10\n(none)"];
+  n10 [label="start 11\n(none)"];
+  n11 [label="start 12\n(none)"];
+  n12 [label="start 13\n(none)"];
+  n13 [label="start 14\n(none)"];
+  n14 [label="start 15\n15"];
+
+  root -> {n0, n1, n2, n3, n4, n5, n6, n7, n8, n9, n10, n11, n12, n13, n14};
+}

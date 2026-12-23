@@ -1,0 +1,36 @@
+digraph SumFirst235 {
+  node [shape=circle, style=filled, fontname="Consolas",fillcolor=pink, fontcolor=black, fontsize=12, width=1.3, height=1.0];
+  edge [len=1.0, penwidth=1.0, arrowsize=1.0];
+  rankdir=TB;
+
+  label="sum_first((2, 3, 5), 8)
+  8 from 2, 3, 5: Which coin is first?
+  Each node has one child for every remaining coin that still fits
+  Each node shows 'target from coins' and the result; 235 is short for (2, 3, 5)";
+  labelloc=t;
+
+  root [label="8 from 235\n()"];
+
+  n0 [label="6 from 235\n2"];
+  n1 [label="5 from 35\n3"];
+  n2 [label="3 from 5\n5"];
+
+  n0_0 [label="4 from 235\n22"];
+  n0_1 [label="3 from 35\n23"];
+  n0_2 [label="1 from 5\n25"];
+  n1_0 [label="2 from 35\n33"];
+  n1_1 [label="0 from 5\n35"];
+
+  n0_0_0 [label="2 from 235\n222"];
+  n0_0_1 [label="1 from 35\n223"];
+  n0_1_0 [label="0 from 35\n233"];
+
+  n0_0_0_0 [label="0 from 235\n2222"];
+
+  root -> {n0, n1, n2};
+  n0 -> {n0_0, n0_1, n0_2};
+  n0_0 -> {n0_0_0, n0_0_1};
+  n0_0_0 -> {n0_0_0_0};
+  n0_1 -> {n0_1_0};
+  n1 -> {n1_0, n1_1};
+}

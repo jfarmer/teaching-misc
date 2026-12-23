@@ -1,0 +1,39 @@
+digraph SubContainsABC {
+  node [shape=circle, style=filled, fontname="Consolas",fillcolor=pink, fontcolor=black, fontsize=12, width=1.0, height=1.0];
+  edge [len=1.0, penwidth=1.0, arrowsize=1.0];
+  rankdir=TB;
+
+  label="sub_contains('abc')
+  abc: Is a present?
+  Each node has two children, no and yes, until no letters remain
+  Left child excludes the first letter, right child includes it
+  Each node shows what remains and the result";
+  labelloc=t;
+
+  root [label="'abc'\n''"];
+
+  n0 [label="'bc'\n''"];
+  n1 [label="'bc'\n'a'"];
+
+  n0_0 [label="'c'\n''"];
+  n0_1 [label="'c'\n'b'"];
+  n1_0 [label="'c'\n'a'"];
+  n1_1 [label="'c'\n'ab'"];
+
+  n0_0_0 [label="''\n''"];
+  n0_0_1 [label="''\n'c'"];
+  n0_1_0 [label="''\n'b'"];
+  n0_1_1 [label="''\n'bc'"];
+  n1_0_0 [label="''\n'a'"];
+  n1_0_1 [label="''\n'ac'"];
+  n1_1_0 [label="''\n'ab'"];
+  n1_1_1 [label="''\n'abc'"];
+
+  root -> {n0, n1};
+  n0 -> {n0_0, n0_1};
+  n0_0 -> {n0_0_0, n0_0_1};
+  n0_1 -> {n0_1_0, n0_1_1};
+  n1 -> {n1_0, n1_1};
+  n1_0 -> {n1_0_0, n1_0_1};
+  n1_1 -> {n1_1_0, n1_1_1};
+}

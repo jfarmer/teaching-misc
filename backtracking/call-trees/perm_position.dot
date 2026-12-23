@@ -1,0 +1,42 @@
+digraph PermPositionABC {
+  node [shape=circle, style=filled, fontname="Consolas",fillcolor=pink, fontcolor=black, fontsize=12, width=1.0, height=1.0];
+  edge [len=1.0, penwidth=1.0, arrowsize=1.0];
+  rankdir=TB;
+
+  label="perm_position('abc')
+  abc: Where is the letter a?
+  Each node has one child for every open position
+  Each node shows what remains and the result";
+  labelloc=t;
+
+  root [label="'abc'\n'___'"];
+
+  n0 [label="'bc'\n'a__'"];
+  n1 [label="'bc'\n'_a_'"];
+  n2 [label="'bc'\n'__a'"];
+
+  n0_0 [label="'c'\n'ab_'"];
+  n0_1 [label="'c'\n'a_b'"];
+  n1_0 [label="'c'\n'ba_'"];
+  n1_1 [label="'c'\n'_ab'"];
+  n2_0 [label="'c'\n'b_a'"];
+  n2_1 [label="'c'\n'_ba'"];
+
+  n0_0_0 [label="''\n'abc'"];
+  n0_1_0 [label="''\n'acb'"];
+  n1_0_0 [label="''\n'bac'"];
+  n1_1_0 [label="''\n'cab'"];
+  n2_0_0 [label="''\n'bca'"];
+  n2_1_0 [label="''\n'cba'"];
+
+  root -> {n0, n1, n2};
+  n0 -> {n0_0, n0_1};
+  n0_0 -> {n0_0_0};
+  n0_1 -> {n0_1_0};
+  n1 -> {n1_0, n1_1};
+  n1_0 -> {n1_0_0};
+  n1_1 -> {n1_1_0};
+  n2 -> {n2_0, n2_1};
+  n2_0 -> {n2_0_0};
+  n2_1 -> {n2_1_0};
+}
